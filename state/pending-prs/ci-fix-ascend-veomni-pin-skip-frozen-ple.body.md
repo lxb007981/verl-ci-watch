@@ -5,7 +5,7 @@
 
 Fixes a regression from #8825 (`64aef647`) that breaks the VeOmni engine on Ascend, and stops the job from hiding it.
 
-`nightlyCI_grpo-qwen3-30b-veomni-fsdp_ascend` passed on Nov 25 with 15 of 15 steps ([139445095259](https://github.com/verl-project/verl/actions/runs/45682122300/job/139445095259)) and has crashed at its first weight sync on every nightly since: Nov 26, the first nightly that carried #8825 ([140121309974](https://github.com/verl-project/verl/actions/runs/45881384854/job/140121309974)), Nov 27 ([140693461790](https://github.com/verl-project/verl/actions/runs/46054461946/job/140693461790)) and Nov 28 ([141085705709](https://github.com/verl-project/verl/actions/runs/46179528286/job/141085705709)). The traceback, abbreviated:
+`nightlyCI_grpo-qwen3-30b-veomni-fsdp_ascend` passed on Nov 25 with 15 of 15 steps ([139445095259](https://github.com/verl-project/verl/actions/runs/45682122300/job/139445095259)) and has crashed at its first weight sync on every nightly since: Nov 26, the first nightly that carried #8825 ([140121309974](https://github.com/verl-project/verl/actions/runs/45881384854/job/140121309974)), Nov 27 ([140693461790](https://github.com/verl-project/verl/actions/runs/46054461946/job/140693461790)), Nov 28 ([141085705709](https://github.com/verl-project/verl/actions/runs/46179528286/job/141085705709)) and Nov 29 ([141459788260](https://github.com/verl-project/verl/actions/runs/46299139576/job/141459788260)). The traceback, abbreviated:
 
 ```
 File "/__w/verl/verl/verl/workers/engine_workers.py", line 885, in update_weights
@@ -20,7 +20,7 @@ TypeError: export_weights() got an unexpected keyword argument 'skip_frozen_ple'
 **What.**
 
 1. Align the VeOmni revision in `nightly_ascend.yml`, `e2e_ppo_trainer_veomni_vllm_ascend.yml` and `e2e_sft_llm_ascend.yml` with `pyproject.toml`. This is the same change #8835 made for the previous VeOmni bump.
-2. In `run_grpo_qwen3_30b_veomni_fsdp.sh`, enable `pipefail`. The script pipes the trainer into `tee`, so it exits with `tee`'s status: the three crashing runs above are all recorded as `success`, which is why the breakage did not show up for three nights. This is a separate commit and can be dropped from the PR on its own.
+2. In `run_grpo_qwen3_30b_veomni_fsdp.sh`, enable `pipefail`. The script pipes the trainer into `tee`, so it exits with `tee`'s status: the four crashing runs above are all recorded as `success`, which is why the breakage did not show up for four nights. This is a separate commit and can be dropped from the PR on its own.
 
 **Why this is not a duplicate.** #8858 has "VeOmni CI pin" in its title but only removes a `transformers==5.16.1` overlay from the GPU VeOmni workflows; it does not touch the Ascend pins. #8835 aligned the same three files for the previous revision and is merged. No open PR mentions `3336c403` or `skip_frozen_ple`.
 
@@ -52,6 +52,8 @@ Commands run locally, without NPU or torch:
   | this branch | 1 | 0 |
 
   The `tee`'d log is written in all four cases.
+
+On 2026-11-30 the branch was rebased onto `1b0ab73b` (commits `43b3c282` and `44f4e70d`; `git range-diff` reports both as identical to the commits checked on 2026-11-29). `1b0ab73b` differs from `22a8903a` in one file, an example launch script (`examples/ascend_extras/grpo_trainer/run_qwen3_5_122b_a10b_32k_megatron.sh`). On the rebased branch only the text checks were repeated: `git grep` finds no `9f533f46`, the three workflows, `pyproject.toml` and `uv.lock` carry `3336c403` only, and `bash -n` is clean. The YAML parse and the stub-trainer run were **not** repeated. The Nov 29 job ([141459788260](https://github.com/verl-project/verl/actions/runs/46299139576/job/141459788260)) still cloned `9f533f46` and failed with the same `TypeError`.
 
 Not run: the full pre-commit suite, and anything on NPU. The job that should verify this is `nightlyCI_grpo-qwen3-30b-veomni-fsdp_ascend` (19:00 UTC wave). #8825 reports GPU validation only, so that nightly is the first run of VeOmni `3336c403` on the Ascend image: the pin removes this TypeError by construction, and everything after the first weight sync is unverified. With the `pipefail` commit a failure there fails the job.
 

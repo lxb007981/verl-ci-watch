@@ -5,7 +5,7 @@
 
 Fixes an NPU regression from #8780 (`95ede340`): the bucketed vLLM refit of an **unquantized MoE** model crashes at its first weight sync on Ascend.
 
-`nightlyCI_gspo-qwen3-30b-megatron-vllm_ascend` (Qwen3-30B-A3B, Megatron TP=2/EP=8 to vLLM TP=8) passed on Nov 24 and Nov 25 ([139407565297](https://github.com/verl-project/verl/actions/runs/45671460966/job/139407565297)) and has died at its first weight sync every night since: Nov 26, the first nightly that carried #8780 ([140093159472](https://github.com/verl-project/verl/actions/runs/45873069877/job/140093159472)), Nov 27 on `f4fb2b63` ([140667789320](https://github.com/verl-project/verl/actions/runs/46046744980/job/140667789320)) and Nov 28 on `22a8903a` ([141068126937](https://github.com/verl-project/verl/actions/runs/46173882045/job/141068126937)). The Nov 26 traceback, abbreviated:
+`nightlyCI_gspo-qwen3-30b-megatron-vllm_ascend` (Qwen3-30B-A3B, Megatron TP=2/EP=8 to vLLM TP=8) passed on Nov 24 and Nov 25 ([139407565297](https://github.com/verl-project/verl/actions/runs/45671460966/job/139407565297)) and has died at its first weight sync every night since: Nov 26, the first nightly that carried #8780 ([140093159472](https://github.com/verl-project/verl/actions/runs/45873069877/job/140093159472)), Nov 27 on `f4fb2b63` ([140667789320](https://github.com/verl-project/verl/actions/runs/46046744980/job/140667789320)), Nov 28 on `22a8903a` ([141068126937](https://github.com/verl-project/verl/actions/runs/46173882045/job/141068126937)) and Nov 29 on `22a8903a` again ([141441194648](https://github.com/verl-project/verl/actions/runs/46293191319/job/141441194648)). The Nov 26 traceback, abbreviated:
 
 ```
 File "/__w/verl/verl/verl/workers/rollout/vllm_rollout/utils.py", line 488, in _update_weights
@@ -17,7 +17,7 @@ RuntimeError: copy_d2d_baseformat_opapi:../torch_npu/csrc/aten/ops/op_api/CopyKe
     Reason: The tensor whose shape is [96, 2048] and the tensor whose shape is [96, 192] do not meet the broadcast condition.
 ```
 
-On Nov 27 the terminal error was identical; only verl's line numbers moved with `f4fb2b63`: `update_weights_from_ipc` (`utils.py:431`) → `BucketedWeightReceiver.receive_weights` (`bucketed_weight_transfer.py:325`) → `_update_weights` (`utils.py:496`) → the same `routed_experts.py:508`. On Nov 28 the terminal error and the verl line numbers were the same again.
+On Nov 27 the terminal error was identical; only verl's line numbers moved with `f4fb2b63`: `update_weights_from_ipc` (`utils.py:431`) → `BucketedWeightReceiver.receive_weights` (`bucketed_weight_transfer.py:325`) → `_update_weights` (`utils.py:496`) → the same `routed_experts.py:508`. On Nov 28 and Nov 29 the terminal error and the verl line numbers were the same again.
 
 The job is easy to miss: the crash happens 7–13 minutes in, but the trainer never surfaces it, so GitHub records the job as `cancelled` at the 180-minute timeout.
 
@@ -41,12 +41,12 @@ The job is easy to miss: the crash happens 7–13 minutes in, but the trainer ne
 Evidence that the regression is #8780, from the logs of the passing and the failing run:
 
 - Same launch command, same recipe submodule, identical resolved trainer config (356 lines diffed; 4 timestamp-only differences).
-- Same vLLM 0.30.0, torch 2.10.0, torch-npu 2.10.0.post7, megatron-core 0.18.2. `vllm-ascend` moved by two commits: `790a881706` (a docs file) and `a2ed69c2b3` (a sparse-attention kernel rename). On Nov 28 it was `6cbe76554`, one docs-only commit later.
+- Same vLLM 0.30.0, torch 2.10.0, torch-npu 2.10.0.post7, megatron-core 0.18.2. `vllm-ascend` moved by two commits: `790a881706` (a docs file) and `a2ed69c2b3` (a sparse-attention kernel rename). On Nov 28 it was `6cbe76554`, one docs-only commit later; on Nov 29 `98ab8db0b`, three commits later, none of them touching `vllm_ascend/ops/fused_moe/routed_experts.py`.
 - `95ede340` is the only commit on the refit path in `d577845e..8612d029`.
 
 What the fix relies on in the Ascend image's stack, read from the sources at the versions the job log reports (not executed):
 
-- vllm-ascend `a2ed69c2b3` (and `6cbe76554`, which changes only a docs file), `vllm_ascend/ops/fused_moe/routed_experts.py`: `AscendUnquantizedFusedMoEMethod` subclasses vLLM's `UnquantizedFusedMoEMethod` (line 52), which is the gate the staging selects layers by; lines 107–111 transpose `w13` / `w2` and install them through vllm-ascend's own imported `replace_parameter`, which the fold's patch does not intercept, so the context manager folds them on exit.
+- vllm-ascend `a2ed69c2b3` (and `6cbe76554` and `98ab8db0b`, which do not change this file), `vllm_ascend/ops/fused_moe/routed_experts.py`: `AscendUnquantizedFusedMoEMethod` subclasses vLLM's `UnquantizedFusedMoEMethod` (line 52), which is the gate the staging selects layers by; lines 107–111 transpose `w13` / `w2` and install them through vllm-ascend's own imported `replace_parameter`, which the fold's patch does not intercept, so the context manager folds them on exit.
 - vLLM `v0.30.0`: `unquantized_fused_moe_method.py` imports `replace_parameter`; `model_loader/utils.py:60` calls `record_metadata_for_reloading(model)` unconditionally at model init, so the checkpoint shapes the staging reads are on record at refit time; `fused_moe/routed_experts.py` has `_load_w13` at line 459 and the `copy_` at 508, the lines in the traceback. The image reports `vllm 0.30.0+empty` from an editable install, so "the `v0.30.0` tag" is inferred from the version string and these line numbers.
 
 Commands run locally, CPU only (Python 3.14, torch 2.15.0+cpu, pytest 9.2.0, ruff 0.12.2, plus the numpy, ray, tensordict, omegaconf and transformers that `verl/__init__.py` imports; vLLM stubbed by the tests):
@@ -57,7 +57,7 @@ Commands run locally, CPU only (Python 3.14, torch 2.15.0+cpu, pytest 9.2.0, ruf
 
 The CPU tests exercise the control flow and the staging logic against stubs. They do not show that the fold yields correct weights on NPU; only the nightly does.
 
-These commands were run twice with the same results: on 2026-11-27 on commit `47672a6f` (`f4fb2b63` + this change) and on 2026-11-28 on the rebased commit `6cb46cdb` (`22a8903a` + this change). `git range-diff` reports the two commits as identical. They were not re-run on 2026-11-29: `origin/main` is still `22a8903a`, so the commit and its base are unchanged. Not run: the full pre-commit suite, and anything on NPU.
+These commands were run twice with the same results: on 2026-11-27 on commit `47672a6f` (`f4fb2b63` + this change) and on 2026-11-28 on the rebased commit `6cb46cdb` (`22a8903a` + this change). `git range-diff` reports the two commits as identical. They were not re-run on 2026-11-29: `origin/main` was still `22a8903a`, so the commit and its base were unchanged. On 2026-11-30 the branch was rebased onto `1b0ab73b` (commit `f4a85ba5`, `git range-diff` again identical). The tests were **not** re-run on that commit: `1b0ab73b` differs from `22a8903a` in one file, an example launch script (`examples/ascend_extras/grpo_trainer/run_qwen3_5_122b_a10b_32k_megatron.sh`) that the tests do not load. On the rebased commit only `python -m py_compile` of the four changed files was run (clean). Not run: the full pre-commit suite, and anything on NPU.
 
 ### API and Usage Example
 

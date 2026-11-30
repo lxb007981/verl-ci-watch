@@ -1,20 +1,23 @@
 # Pending fix branch — ci-fix/npu-unquantized-moe-refit-staging
 
-- **Branch:** `ci-fix/npu-unquantized-moe-refit-staging` (one commit, `6cb46cdb`, on `origin/main` `22a8903a`)
+- **Branch:** `ci-fix/npu-unquantized-moe-refit-staging` (one commit, `f4a85ba5`, on `origin/main` `1b0ab73b`)
 - **Fork branch URL:** https://github.com/lxb007981/verl/tree/ci-fix/npu-unquantized-moe-refit-staging
 - **Compare link:** https://github.com/verl-project/verl/compare/main...lxb007981:ci-fix/npu-unquantized-moe-refit-staging
 - **PR body to reuse:** `state/pending-prs/ci-fix-npu-unquantized-moe-refit-staging.body.md` (no PR opened)
 - **PR title:** `[vllm, rollout] fix: restore unquantized MoE staging for the NPU vLLM refit`
-- **Prepared:** 2026-11-27 (commit `47672a6f` on `f4fb2b63`); **rebased 2026-11-28** onto `22a8903a`
+- **Prepared:** 2026-11-27 (commit `47672a6f` on `f4fb2b63`); **rebased 2026-11-28** onto `22a8903a` (`6cb46cdb`);
+  **rebased 2026-11-30** onto `1b0ab73b` (`f4a85ba5`)
 
 ## Target job / run
 
 - Job: `nightlyCI_gspo-qwen3-30b-megatron-vllm_ascend` (18:05 UTC wave, image `verl:latest-vllm-a3-ubuntu`)
-- Latest failing run: 46173882045, job 141068126937 (2026-11-28 18:05 UTC, `main` `22a8903a`, pod 10.0.1.175,
-  driver 25.5.1) — https://github.com/verl-project/verl/actions/runs/46173882045/job/141068126937
-- Previous failing runs: 46046744980, job 140667789320 (2026-11-27 18:05 UTC, `main` `f4fb2b63`, pod 10.0.5.244,
+- Latest failing run: 46293191319, job 141441194648 (2026-11-29 18:05 UTC, `main` `22a8903a`, pod 10.0.2.22,
+  driver 26.0.rc3) — https://github.com/verl-project/verl/actions/runs/46293191319/job/141441194648
+- Previous failing runs: 46173882045, job 141068126937 (2026-11-28 18:05 UTC, `22a8903a`, pod 10.0.1.175,
+  driver 25.5.1) — https://github.com/verl-project/verl/actions/runs/46173882045/job/141068126937;
+  46046744980, job 140667789320 (2026-11-27 18:05 UTC, `f4fb2b63`, pod 10.0.5.244,
   driver 26.0.rc3) — https://github.com/verl-project/verl/actions/runs/46046744980/job/140667789320;
-  45873069877, job 140093159472 (2026-11-26 18:05 UTC, `main` `8612d029`, pod 10.0.11.118,
+  45873069877, job 140093159472 (2026-11-26 18:05 UTC, `8612d029`, pod 10.0.11.118,
   driver 26.0.rc3) — https://github.com/verl-project/verl/actions/runs/45873069877/job/140093159472
 - Last passing run: 45671460966, job 139407565297 (2026-11-25 18:05 UTC, `main` `d577845e`) —
   https://github.com/verl-project/verl/actions/runs/45671460966/job/139407565297
@@ -44,12 +47,22 @@ Still failing on 2026-11-28 (waves of Nov 27), second night in a row: same termi
 into the job, then idle until the 21:05:27 UTC timeout. `main` has gained no change to the refit path since.
 
 Still failing on 2026-11-29 (waves of Nov 28), third night in a row: job 141068126937 on `main` `22a8903a`, the commit
-this branch is built on. It logged `all initialize finished, ready to fit` at 18:12:48 UTC and the same error 4 s
+this branch was then built on. It logged `all initialize finished, ready to fit` at 18:12:48 UTC and the same error 4 s
 later (`routed_experts.py:508 _load_w13`, `EZ1007`, `[96, 2048]` against `[96, 192]`; log lines 4496-4549), this time
 on all eight TP workers, then idled until the 21:05:16 UTC timeout. The image changed since the night before:
 `vllm-ascend` is `0.30.1.dev54+g6cbe76554` (was `dev53+ga2ed69c2b3`). That is one commit, a docs file, so
 `vllm_ascend/ops/fused_moe/routed_experts.py` is unchanged; its lines 29-30, 52 and 107-111 were re-read at
 `6cbe76554` and read the same.
+
+Still failing on 2026-11-30 (waves of Nov 29), fourth night in a row: job 141441194648 on `main` `22a8903a`.
+It logged `all initialize finished, ready to fit` at 18:20:07 UTC and the same error 4 s later (18:20:11;
+`routed_experts.py:508 _load_w13`, `EZ1007`, `[96, 2048]` against `[96, 192]`; log lines 4510-4567 for the first
+worker, through 5497), this time on all sixteen TP workers of the job's two vLLM servers, then idled until the
+21:05:27 UTC timeout (log line 5532). Same verl lines: `utils.py:431` → `bucketed_weight_transfer.py:325` →
+`utils.py:425` → `utils.py:496`. The image changed again: `vllm-ascend` is `0.30.1.dev57+g98ab8db0b`, three commits
+on from `6cbe76554` (two docs changes and a Dockerfile / CI change). `routed_experts.py` has the same git blob
+(`312554f5caaab7bbab8298e86f53ba07c366e1aa`) at both revisions, and its lines 30, 52 and 107-111 were re-read at
+`98ab8db0b` and read the same.
 
 ### Premises re-checked on 2026-11-28 against the pinned upstream sources
 
@@ -99,20 +112,26 @@ deleted `vllm_fp8_utils.py`) and stage / fold again on NPU for unquantized model
     `check_device_api_usage`, `validate_structure`: clean.
   Also on 2026-11-28: `git range-diff` reports the commit `=` (identical patch), and the only refit entry point in `verl/`
   is still `update_weights_from_ipc`. Not run: the full pre-commit suite, CI's `uv` environment, and anything on NPU.
-- 2026-11-29: nothing pushed and the tests were not re-run. `origin/main` is still `22a8903a`, so `6cb46cdb` is
-  already on the current `main` and its patch and test results above are unchanged.
+- 2026-11-29: nothing pushed and the tests were not re-run. `origin/main` was still `22a8903a`, so `6cb46cdb` was
+  already on the current `main` and its patch and test results above were unchanged.
+- 2026-11-30: `origin/main` moved to `1b0ab73b` (one commit, `examples/ascend_extras/grpo_trainer/run_qwen3_5_122b_a10b_32k_megatron.sh`,
+  one line). The branch was rebased: `6cb46cdb` -> `f4a85ba5`, `git range-diff` reports `=` (identical patch), pushed with
+  `--force-with-lease`. The CPU tests were **not** re-run on `f4a85ba5`: the runner's Python has no torch or pytest, and
+  the only file that differs between the two bases is the example launch script above, which the tests do not load. What
+  was run on the rebased commit: `python -m py_compile` on the four changed files (clean).
 - **Not run on NPU.** The next 18:05 UTC nightly of `nightlyCI_gspo-qwen3-30b-megatron-vllm_ascend` is the first real
   verification; it is not in the failed-job list unless it fails fast, so check that the job completes in ~30 minutes.
 
 ## Related upstream
 
 - #8780 — the regression (merged).
-- #8858 — open on 2026-11-28 (head `6781e7fd`, last updated 2026-11-26), post-merge fixes for #8780 by the same
-  author; touches the same NPU branch but does not restore the unquantized-MoE staging. Likely textual conflict in the
-  `is_npu_available` loop if it lands first.
-- No PR exists from this branch (checked 2026-11-28 and 2026-11-29 with `gh pr list --head lxb007981:ci-fix/npu-unquantized-moe-refit-staging --state all`).
+- #8858 — open on 2026-11-30 (head `6781e7fd`, last updated 2026-11-26), post-merge fixes for #8780 by the same
+  author; touches the same NPU branch but does not restore the unquantized-MoE staging. Reported CONFLICTING with `main`.
+- No PR exists from this branch (checked 2026-11-30 with
+  `gh pr list --head lxb007981:ci-fix/npu-unquantized-moe-refit-staging --state all`).
 
 ## Follow-ups for the human (not addressed)
 
 - The NPU branch for quantized models lost its staging in #8780 as well; unexercised by any nightly job.
-- After the crash the trainer never surfaced the vLLM worker error and the job idled until the timeout.
+- After the crash the trainer never surfaced the vLLM worker error and the job idled until the timeout (2 h 52 min on a
+  16-NPU runner, four nights running).
