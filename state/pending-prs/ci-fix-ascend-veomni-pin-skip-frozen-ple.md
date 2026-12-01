@@ -18,6 +18,12 @@
   (the earlier title named the pin alignment too; that part is upstream)
 - **Prepared:** 2026-11-29 (commits `8b1d680a` and `6e43a37e` on `22a8903a`); **rebased 2026-11-30** onto `1b0ab73b`
   (`43b3c282` and `44f4e70d`); **rebased 2026-12-01** onto `ad1bc168` (`43b3c282` dropped, `44f4e70d` -> `7a2804d4`)
+- **Checked 2026-12-02: no change, nothing pushed.** `origin/main` is still `ad1bc168`, so there was nothing to rebase; the
+  fork head is `7a2804d4` (`ls-remote`). Re-read tonight: the branch's diff against `origin/main` is the single `pipefail`
+  line; on `main` the script still has `set -x` at line 1 and the `tee` pipe at line 137; no PR exists from the branch; no
+  open PR updated since 2026-11-30 mentions the script. No nightly ran between the two reports (the run labelled
+  2026-12-02 fired at 16:28 UTC on 2026-12-01, before the first Dec 1 wave), so "last night" above still means the night of
+  2026-11-30 → 2026-12-01 and the job was not re-checked.
 
 ## Target job / run
 
