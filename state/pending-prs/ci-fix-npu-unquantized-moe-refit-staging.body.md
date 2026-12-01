@@ -1,3 +1,10 @@
+> **SUPERSEDED on 2026-12-01 — do not open a PR from this branch or with this body.**
+> The same defect was fixed on `main` by #8927 ("[vllm, hardware] fix: restore the bucketed MTP guard and
+> Ascend MoE weight reload", merged 2026-11-30 11:24 UTC as `cc4a859f`, from the fork branch
+> `fix_moe_reload_and_mtp`, a different implementation). The target job then passed 15/15:
+> https://github.com/verl-project/verl/actions/runs/46480479495/job/142066120033 .
+> Everything below is the record of the original diagnosis and is kept for that only.
+
 > Branch auto-prepared by the nightly Ascend CI triage (log analysis only,
 > no NPU validation). PR to be opened by a human after review.
 

@@ -1,76 +1,105 @@
 > Branch auto-prepared by the nightly Ascend CI triage (log analysis only,
 > no NPU validation). PR to be opened by a human after review.
+>
+> **Smaller than it was on 2026-11-29.** The first commit of this branch, which
+> aligned the VeOmni pin in the three Ascend workflows, is already on `main`:
+> #8888 (`90b3f11f`) made the same one-line change. This branch now carries one
+> commit only.
 
 ### What does this PR do?
 
-Fixes a regression from #8825 (`64aef647`) that breaks the VeOmni engine on Ascend, and stops the job from hiding it.
+Makes `nightlyCI_grpo-qwen3-30b-veomni-fsdp_ascend` fail when its trainer fails.
 
-`nightlyCI_grpo-qwen3-30b-veomni-fsdp_ascend` passed on Nov 25 with 15 of 15 steps ([139445095259](https://github.com/verl-project/verl/actions/runs/45682122300/job/139445095259)) and has crashed at its first weight sync on every nightly since: Nov 26, the first nightly that carried #8825 ([140121309974](https://github.com/verl-project/verl/actions/runs/45881384854/job/140121309974)), Nov 27 ([140693461790](https://github.com/verl-project/verl/actions/runs/46054461946/job/140693461790)), Nov 28 ([141085705709](https://github.com/verl-project/verl/actions/runs/46179528286/job/141085705709)) and Nov 29 ([141459788260](https://github.com/verl-project/verl/actions/runs/46299139576/job/141459788260)). The traceback, abbreviated:
+`tests/special_npu/nightly_ci_ascend/run_grpo_qwen3_30b_veomni_fsdp.sh` pipes the trainer into `tee`
+without `pipefail`, so the script exits with `tee`'s status. Between Nov 26 and Nov 29 the trainer
+crashed at its first weight sync on every nightly, and GitHub recorded all four jobs as `success`:
+[140121309974](https://github.com/verl-project/verl/actions/runs/45881384854/job/140121309974),
+[140693461790](https://github.com/verl-project/verl/actions/runs/46054461946/job/140693461790),
+[141085705709](https://github.com/verl-project/verl/actions/runs/46179528286/job/141085705709) and
+[141459788260](https://github.com/verl-project/verl/actions/runs/46299139576/job/141459788260). Each one
+finished in under 15 minutes without a training step. This job has no checking-script step, so nothing else
+reports the crash.
 
-```
-File "/__w/verl/verl/verl/workers/engine_workers.py", line 885, in update_weights
-    per_tensor_param, peft_config = self.actor.engine.get_per_tensor_param(
-File "/__w/verl/verl/verl/workers/engine/veomni/transformer_impl.py", line 711, in _export_per_tensor_param
-    for name, tensor in export_weights(self.module, skip_frozen_ple=skip_frozen_ple)
-TypeError: export_weights() got an unexpected keyword argument 'skip_frozen_ple'
-```
+The change is one line: `set -x` becomes `set -xo pipefail`.
 
-**Why.** #8825 moved the VeOmni engine's weight export onto VeOmni's `export_weights` and calls it with `skip_frozen_ple`. That parameter exists only in the VeOmni revision #8825 pinned in `pyproject.toml` and `uv.lock`, `3336c403` (VeOmni PR #1497). The three Ascend workflows install VeOmni by URL and kept the previous revision, `9f533f46`, whose `export_weights(model)` takes one argument.
+**The crash itself is already fixed and is not what this PR is for.** Its cause was a VeOmni revision
+mismatch left by #8825 (`export_weights() got an unexpected keyword argument 'skip_frozen_ple'`).
+#8888 (`90b3f11f`, merged 2026-11-30 04:53 UTC) moved the three Ascend workflows from `9f533f46` to
+`3336c403`, the revision `pyproject.toml` and `uv.lock` already carried. The first nightly on that commit
+trained 15 of 15 steps: [142106710200](https://github.com/verl-project/verl/actions/runs/46491986693/job/142106710200).
 
-**What.**
+**Why this is not a duplicate.** No open PR touches this script. A search for `pipefail` in open PRs returns
+the three HCCL-diagnostics drafts #8670, #8667 and #8732 and an unrelated vLLM FP8 PR (#5153); their file
+lists do not include `tests/special_npu/nightly_ci_ascend/`. No open PR mentions the script name, and no open
+PR mentions `nightly_ascend` at all.
 
-1. Align the VeOmni revision in `nightly_ascend.yml`, `e2e_ppo_trainer_veomni_vllm_ascend.yml` and `e2e_sft_llm_ascend.yml` with `pyproject.toml`. This is the same change #8835 made for the previous VeOmni bump.
-2. In `run_grpo_qwen3_30b_veomni_fsdp.sh`, enable `pipefail`. The script pipes the trainer into `tee`, so it exits with `tee`'s status: the four crashing runs above are all recorded as `success`, which is why the breakage did not show up for four nights. This is a separate commit and can be dropped from the PR on its own.
-
-**Why this is not a duplicate.** #8858 has "VeOmni CI pin" in its title but only removes a `transformers==5.16.1` overlay from the GPU VeOmni workflows; it does not touch the Ascend pins. #8835 aligned the same three files for the previous revision and is merged. No open PR mentions `3336c403` or `skip_frozen_ple`.
+**Please judge this against the contribution policy first.** verl's agent instructions ask contributors not to
+open one-off PRs for tiny edits. As a standalone change this is a one-line PR. The case for it is that the
+line hid a real regression for four nights on a job that has no other failure signal. The case against it is
+its size. It may fit better folded into a substantive change to the nightly scripts. That is the reviewer's
+call; the branch was kept so the option stays open.
 
 ### Checklist Before Starting
 
-- [x] Search for similar PRs: https://github.com/verl-project/verl/pulls?q=is%3Apr+3336c403 , https://github.com/verl-project/verl/pulls?q=is%3Apr+skip_frozen_ple , https://github.com/verl-project/verl/pulls?q=is%3Apr+is%3Aopen+veomni+in%3Atitle
+- [x] Search for similar PRs: https://github.com/verl-project/verl/pulls?q=is%3Apr+is%3Aopen+pipefail ,
+  https://github.com/verl-project/verl/pulls?q=is%3Apr+is%3Aopen+run_grpo_qwen3_30b_veomni_fsdp ,
+  https://github.com/verl-project/verl/pulls?q=is%3Apr+is%3Aopen+nightly_ascend
 - [x] Format the PR title as `[{modules}] {type}: {description}` (This will be checked by the CI)
 
 ### Test
 
-**No NPU validation.** The fix was derived from job logs and from reading verl and the two pinned VeOmni revisions. VeOmni `3336c403` was not installed or executed here.
+**No NPU validation.** Nothing here was run on an NPU.
 
-Evidence for the cause:
+Commands run locally on 2026-12-01, on this branch (`7a2804d4`, based on `main` `ad1bc168`), without torch:
 
-- The job installed `9f533f46`: its log has the pip command, `Cloning ... (to revision 9f533f46...)` and `Successfully installed veomni-0.1.12`.
-- VeOmni `9f533f46`, `veomni/models/checkpoint/convert.py:386` is `def export_weights(model)`, with no keyword-only parameter and no `**kwargs`. VeOmni `3336c403`, line 436 of the same file, is `def export_weights(model, *, skip_frozen_ple: bool = False)`. I parsed both with `ast`: the call `export_weights(model, skip_frozen_ple=True)` fails to bind against the first, with the error text in the log, and binds against the second.
-- `64aef647` is the only commit on the VeOmni engine path in `d577845e..8612d029`, the range between the last passing and the first failing nightly.
-- Between the two revisions VeOmni advanced by 9 commits. Its `pyproject.toml` gained only an optional `hyper` extra, so the `--no-deps` install adds no new hard dependency.
-
-Commands run locally, without NPU or torch:
-
-- The three workflow files parse with `yaml.safe_load`. Each carries exactly one VeOmni revision, equal to `pyproject.toml:572` and `uv.lock`. `git grep 9f533f4613e8b3470fcc6b9b409c539e2391e6c1` finds nothing.
 - `bash -n tests/special_npu/nightly_ci_ascend/run_grpo_qwen3_30b_veomni_fsdp.sh`: clean.
-- The script, with only its `LOG_DIR` line redirected to a temp directory and `python3` replaced by a stub, exits as follows:
+- The script, copied with only its `LOG_DIR` line redirected to a temp directory and `python3` replaced by a
+  stub that exits with a chosen status (device detection answers "no torch_npu", so the `gpu` path runs):
 
   | script | trainer exits 1 | trainer exits 0 |
   |---|---|---|
-  | unmodified `main` (`22a8903a`) | 0 | 0 |
-  | this branch | 1 | 0 |
+  | unmodified `main` (`ad1bc168`) | 0 | 0 |
+  | this branch (`7a2804d4`) | 1 | 0 |
 
-  The `tee`'d log is written in all four cases.
+  The `tee`'d log is written in all four cases. On `main` a trainer failure leaves the script at exit 0, which
+  is the behaviour of the four green jobs above.
 
-On 2026-11-30 the branch was rebased onto `1b0ab73b` (commits `43b3c282` and `44f4e70d`; `git range-diff` reports both as identical to the commits checked on 2026-11-29). `1b0ab73b` differs from `22a8903a` in one file, an example launch script (`examples/ascend_extras/grpo_trainer/run_qwen3_5_122b_a10b_32k_megatron.sh`). On the rebased branch only the text checks were repeated: `git grep` finds no `9f533f46`, the three workflows, `pyproject.toml` and `uv.lock` carry `3336c403` only, and `bash -n` is clean. The YAML parse and the stub-trainer run were **not** repeated. The Nov 29 job ([141459788260](https://github.com/verl-project/verl/actions/runs/46299139576/job/141459788260)) still cloned `9f533f46` and failed with the same `TypeError`.
+- `git range-diff` against the branch as pushed on 2026-11-30: the pin commit is gone ("patch contents already
+  upstream") and this commit is reported `=` (identical patch).
 
-Not run: the full pre-commit suite, and anything on NPU. The job that should verify this is `nightlyCI_grpo-qwen3-30b-veomni-fsdp_ascend` (19:00 UTC wave). #8825 reports GPU validation only, so that nightly is the first run of VeOmni `3336c403` on the Ascend image: the pin removes this TypeError by construction, and everything after the first weight sync is unverified. With the `pipefail` commit a failure there fails the job.
+What is **not** established:
 
-AI assistance: this branch was prepared by an automated agent (Claude) from nightly CI logs. No human has reviewed or run it yet.
+- The exit status of a real successful trainer run is not printed anywhere in the job log. If the trainer
+  exits non-zero after a good run for a harmless reason, this line would turn a healthy job red. The Nov 30
+  log ends with the step 15 metrics and no traceback, which suggests a clean exit, but that is an inference.
+- The full pre-commit suite was not run.
+
+The job that should verify this is `nightlyCI_grpo-qwen3-30b-veomni-fsdp_ascend` (19:00 UTC wave). It should
+stay green and reach `Training Progress: 100%|██████████| 15/15`, as it did on Nov 30.
+
+AI assistance: this branch was prepared by an automated agent (Claude) from nightly CI logs. No human has
+reviewed or run it yet.
 
 ### API and Usage Example
 
-No API or config change. Ascend CI installs the VeOmni revision already selected by `pyproject.toml`.
+No API or config change.
 
 ### Design & Code Changes
 
-- `.github/workflows/nightly_ascend.yml`, `e2e_ppo_trainer_veomni_vllm_ascend.yml`, `e2e_sft_llm_ascend.yml`: the VeOmni revision in the `pip install "veomni @ git+..."` line goes from `9f533f46...` to `3336c403...`. One line per file.
-- `tests/special_npu/nightly_ci_ascend/run_grpo_qwen3_30b_veomni_fsdp.sh`: `set -x` becomes `set -xo pipefail`. `-e` and `-u` are not added; the script's `gpu` branch leaves `CKPT_DIR` unset.
+- `tests/special_npu/nightly_ci_ascend/run_grpo_qwen3_30b_veomni_fsdp.sh`: `set -x` becomes `set -xo pipefail`.
+  `-e` and `-u` are not added; the script's `gpu` branch leaves `CKPT_DIR` unset.
 
 Seen while tracing this, not addressed:
 
-- Five other scripts in `tests/special_npu/nightly_ci_ascend/` also end in `| tee` without `pipefail`. Their crash surfaces only through the checking-script step that follows. In [141052044463](https://github.com/verl-project/verl/actions/runs/46168724959/job/141052044463) the training step is recorded as `success` although the trainer crashed, and only the check step fails.
+- Three other scripts run by this workflow also pipe into `tee` without `pipefail`:
+  `run_ppo_qwen3-8b_fsdp_npu.sh`, `run_gspo_qwen3_30b_megatron_npu.sh` and
+  `run_grpo_qwen3_30b_megatron_sglang_npu.sh`. Two of them are followed by a checking-script step, so a crash
+  still fails the job: in [142028661596](https://github.com/verl-project/verl/actions/runs/46469912228/job/142028661596)
+  (Nov 30 17:08 UTC) the training step is recorded as `success` although the trainer crashed, and only the
+  check step fails. They were left alone to keep this change to the one job whose crash has no other signal.
+  Whether their trainers exit 0 after a healthy run was not checked.
+- Three sibling scripts already run under `set -xeuo pipefail` (`run_grpo_qwen3_5_2b_fsdp2_npu.sh`,
+  `run_grpo_qwen3_5_2b_fsdp_turbo_npu.sh`, `run_gspo_qwen3_8b_fsdp2_npu.sh`), and their jobs pass with it.
 
 ### Checklist Before Submitting
 
@@ -78,8 +107,8 @@ Seen while tracing this, not addressed:
 > Please check all the following items before requesting a review, otherwise the reviewer might deprioritize this PR for review.
 
 - [ ] Read the [Contribute Guide](https://github.com/verl-project/verl/blob/main/CONTRIBUTING.md).
-- [ ] Apply [pre-commit checks](https://github.com/verl-project/verl/blob/main/CONTRIBUTING.md#code-linting-and-formatting): `pre-commit install && pre-commit run --all-files --show-diff-on-failure --color=always`
+- [ ] Apply [pre-commit checks](https://github.com/verl-project/verl/blob/main/CONTRIBUTING.md#code-linting-and-formatting): `pre-commit install && pre-commit run --all-files --show-diff --color=always`
 - [ ] Add / Update [the documentation](https://github.com/verl-project/verl/tree/main/docs).
 - [ ] Add unit or end-to-end test(s) to [the CI workflow](https://github.com/verl-project/verl/tree/main/.github/workflows) to cover all the code. If not feasible, explain why: ...
-- [ ] Once your PR is ready for CI, send a message in [the `ci-request` channel](https://verl-project.slack.com/archives/C091TCESWB1) in [the `verl` Slack workspace](https://join.slack.com/t/verl-project/shared_invite/zt-3855yhg8g-CTkqXu~hKojPCmo7k_yXTQ). (If not accessible, please try [the Feishu group (飞书群)](https://applink.larkoffice.com/client/chat/chatter/add_by_link?link_token=772jd4f1-cd91-441e-a820-498c6614126a).)
+- [ ] Once your PR is ready for CI, send a message in [the `ci-request` channel](https://verl-project.slack.com/archives/C091TCESWB1) in [the `verl` Slack workspace](https://join.slack.com/t/verl-project/shared_invite/zt-3855yhg8g-CTkqXu~hKojPCmo7k_yXTQ). (If not accessible, please try the [Feishu group (飞书群)](https://applink.larkoffice.com/client/chat/chatter/add_by_link?link_token=772jd4f1-cd91-441e-a820-498c6614126a).)
 - [ ] If your PR is related to the `recipe` submodule, please also update the reference to the submodule commit via `git submodule update --remote` or `cd recipe && git pull origin main`.

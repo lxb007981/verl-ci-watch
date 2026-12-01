@@ -1,4 +1,19 @@
-# Pending fix branch — ci-fix/npu-unquantized-moe-refit-staging
+# Fix branch (superseded) — ci-fix/npu-unquantized-moe-refit-staging
+
+> **STATUS 2026-12-01: SUPERSEDED. The defect is fixed on `main`; do not open a PR from this branch.**
+> - Fixed upstream by #8927, "[vllm, hardware] fix: restore the bucketed MTP guard and Ascend MoE weight reload",
+>   merged 2026-11-30 11:24 UTC as `cc4a859f`. Its head was the fork branch `fix_moe_reload_and_mtp`
+>   (`fe34a15d`), not this one, and its implementation is different: it stages the unquantized MoE weights
+>   in `verl/workers/rollout/vllm_rollout/weight_update_utils.py` and `utils.py`; this branch restored
+>   `verl/utils/vllm/vllm_unquant_utils.py`. Its description names the same cause
+>   ("load a gate or up projection into a destination with the wrong shape").
+> - The target job passed on the first nightly that carried it: 15/15 steps, 25 minutes,
+>   [142066120033](https://github.com/verl-project/verl/actions/runs/46480479495/job/142066120033)
+>   (2026-11-30 18:06 UTC, `main` `d831e7e4`, pod 10.0.2.37, driver 26.0.rc3). Its log has no `EZ` error
+>   and no traceback.
+> - The branch was **not** rebased or pushed on 2026-12-01: a rebase would put a second fix for the same
+>   code on top of the merged one. It stays on the fork at `f4a85ba5` (on `1b0ab73b`).
+> - Housekeeping for the human: delete this audit record, its `.body.md`, and the fork branch.
 
 - **Branch:** `ci-fix/npu-unquantized-moe-refit-staging` (one commit, `f4a85ba5`, on `origin/main` `1b0ab73b`)
 - **Fork branch URL:** https://github.com/lxb007981/verl/tree/ci-fix/npu-unquantized-moe-refit-staging
@@ -11,6 +26,11 @@
 ## Target job / run
 
 - Job: `nightlyCI_gspo-qwen3-30b-megatron-vllm_ascend` (18:05 UTC wave, image `verl:latest-vllm-a3-ubuntu`)
+- **Last passing run: 46480479495, job 142066120033 (2026-11-30 18:06 UTC, `main` `d831e7e4`, pod 10.0.2.37,
+  driver 26.0.rc3): 15/15 steps in 17 min 09 s of training, job 25 minutes** —
+  https://github.com/verl-project/verl/actions/runs/46480479495/job/142066120033 .
+  `all initialize finished, ready to fit` at 18:13:48 UTC (log line 4447),
+  `Training Progress: 100%|██████████| 15/15` at 18:31:17 (lines 4959-4960). `main` `d831e7e4` contains #8927.
 - Latest failing run: 46293191319, job 141441194648 (2026-11-29 18:05 UTC, `main` `22a8903a`, pod 10.0.2.22,
   driver 26.0.rc3) — https://github.com/verl-project/verl/actions/runs/46293191319/job/141441194648
 - Previous failing runs: 46173882045, job 141068126937 (2026-11-28 18:05 UTC, `22a8903a`, pod 10.0.1.175,
@@ -124,10 +144,12 @@ deleted `vllm_fp8_utils.py`) and stage / fold again on NPU for unquantized model
 
 ## Related upstream
 
+- **#8927 — the fix that landed (merged 2026-11-30 11:24 UTC, `cc4a859f`). Supersedes this branch.** Created
+  2026-11-30 07:43 UTC from `lxb007981:fix_moe_reload_and_mtp`.
 - #8780 — the regression (merged).
-- #8858 — open on 2026-11-30 (head `6781e7fd`, last updated 2026-11-26), post-merge fixes for #8780 by the same
+- #8858 — still open on 2026-12-01, unchanged (head `6781e7fd`, last updated 2026-11-26), post-merge fixes for #8780 by the same
   author; touches the same NPU branch but does not restore the unquantized-MoE staging. Reported CONFLICTING with `main`.
-- No PR exists from this branch (checked 2026-11-30 with
+- No PR exists from this branch (checked 2026-12-01 with
   `gh pr list --head lxb007981:ci-fix/npu-unquantized-moe-refit-staging --state all`).
 
 ## Follow-ups for the human (not addressed)
