@@ -1,0 +1,121 @@
+# Pending fix branch — ci-fix/ascend-lce-triton-driver-config
+
+- **Branch:** `ci-fix/ascend-lce-triton-driver-config` (one commit, `1db47abe`, on `origin/main` `45251090`)
+- **Fork branch URL:** https://github.com/lxb007981/verl/tree/ci-fix/ascend-lce-triton-driver-config
+- **Compare link:** https://github.com/verl-project/verl/compare/main...lxb007981:ci-fix/ascend-lce-triton-driver-config
+- **PR body to reuse:** `state/pending-prs/ci-fix-ascend-lce-triton-driver-config.body.md` (no PR opened)
+- **PR title:** `[hardware, training_utils] fix: accept the triton-ascend 3.2 driver config in the Ascend LCE kernel`
+- **Prepared:** 2026-12-03 (covers the night of 2026-12-01 → 2026-12-02)
+- **Not run on NPU.** Validation is log analysis plus the CPU checks listed below.
+
+## Target job / run
+
+- Job: `quick_start_qwen3_0_6b_fsdp2_sglang_ascend` (18:05 UTC wave, image `verl:latest-sglang-a3-ubuntu`,
+  script `tests/special_npu/quick_start/run_qwen3_0_6b_fsdp2_sglang_ascend.sh`, 8 NPUs, one training step)
+- **Failing:** run 46711019642, job 142870188844 (2026-12-01 18:07 UTC, `main` `ad1bc168`, pod 10.0.0.216, driver
+  25.5.1) — https://github.com/verl-project/verl/actions/runs/46711019642/job/142870188844. The training step failed
+  with exit code 1, seven minutes in, at the reference model's first `compute_log_prob`.
+- **Passed the night before, same image:** run 46480479495, job 142066120846 (2026-11-30 18:06 UTC, `main`
+  `d831e7e4`), 1/1 step — https://github.com/verl-project/verl/actions/runs/46480479495/job/142066120846
+- **Failed again the next night, on `main` `45251090` (the commit this branch is built on):** run 46935676387, job
+  143656591543 (2026-12-02 18:07 UTC, pod 10.0.5.27, driver 25.5.1, same six package versions, `use_fused_kernels:
+  True` / `impl_backend: auto`). Same frames (`lce_asc.py:601` -> `:128` -> `:114`) and the same error on eight ranks
+  (pids 16082-16089); training step exit code 1 at 18:15:33 UTC, 6 min 56 s into the step —
+  https://github.com/verl-project/verl/actions/runs/46935676387/job/143656591543. Read after the analysis, through the
+  per-job logs API (the run was still in progress). So the defect is observed on current `main`.
+
+## Signature
+
+`quick_start_qwen3_0_6b_fsdp2_sglang_ascend::attributeerror-driverconfig-no-_active-at-lce-ascend-triton-driver-guard`
+
+## Root cause
+
+`VERL_BUG`. A latent defect from #8888 (`90b3f11f`, merged 2026-11-30 04:53 UTC), first reached because #8926
+(`287c1614`, merged 2026-12-01 06:32 UTC) turned `use_fused_kernels` on by default.
+
+- `verl/utils/kernel/linear_cross_entropy/triton/lce_asc.py`, `_ensure_ascend_triton_driver` (line 112) reads
+  `_triton_driver._active` at line 114, outside the function's `try` block. `_triton_driver` is whatever
+  `from triton.runtime import driver` yields.
+- Upstream Triton 3.5.0 and 3.6.0 (`python/triton/runtime/driver.py`): `driver = DriverConfig()` and
+  `DriverConfig.__init__` sets `self._active = None`. The read is valid there.
+- triton-ascend 3.2.x (`Ascend/triton-ascend` at `v3.2.1`, `python/triton/runtime/driver.py`):
+  `DriverConfig.__init__` sets `self.default = LazyProxy(_create_driver)` and `self.active = self.default`. There is
+  no `_active`, so the read raises `AttributeError: 'DriverConfig' object has no attribute '_active'`.
+- The sglang A3 image carries `triton 3.5.0` / `triton_ascend 3.2.2` (job log lines 364-365) and is the only
+  nightly image on that stack. The vLLM A3 image has `triton 3.6.0` / `triton_ascend 3.6.0.post2`; the three FSDP
+  jobs on it ran the same code 15/15 steps the same night.
+- Why this night: the job's resolved config changed from `use_fused_kernels: False` / `impl_backend: torch`
+  (Nov 30, log lines 859/871) to `True` / `auto` (Dec 1, log lines 863/875). I diffed the two resolved configs; the
+  other differences are a Ray env var #8926 also adds, new rollout fields at their defaults (#8686), the
+  host-dependent OMP thread count and the experiment name. The image is unchanged between the two nights (same
+  `sglang`, `torch_npu`, `transformers`, `triton`, `triton_ascend` versions).
+- The attribute access is deterministic: every call of `efficient_entropy_forward` on NPU reaches it through
+  `_get_npu_core_counts`. The job cannot get past its first log-prob computation on that image until this is fixed.
+
+Evidence, `data/2026-12-03/logs/r46711019642_142870188844_quick_start_qwen3_0_6b_fsdp2_sglang_ascend.log`:
+`engine_workers.py:781 compute_log_prob` -> `:467 infer_batch` -> `engine/base.py:148` ->
+`engine/fsdp/transformer_impl.py:722` -> `:1598 forward_step` -> `models/transformers/dense_common.py:282
+forward_with_triton_backend` -> `linear_cross_entropy/__init__.py:128` -> `triton/lce_kernel.py:102` ->
+`lce_asc.py:601` -> `:128 _get_npu_core_counts` -> `:114 _ensure_ascend_triton_driver` (lines 2544-2564). Eight
+worker pids (16136-16143) report it. `Training Progress: 0%| 0/1` at line 2566.
+
+## Fix
+
+`1db47abe` — `[hardware, training_utils] fix: accept the triton-ascend 3.2 driver config in the Ascend LCE kernel`
+
+1. `lce_asc.py`, `_ensure_ascend_triton_driver`: return early when Triton is absent; read `_active` where it
+   exists (as before); otherwise read `active`. On triton-ascend 3.2.x `active` is already bound to a lazy default,
+   so the helper leaves the selection alone. That fork's `_discover_backends` skips the `nvidia` and `amd`
+   backends, so the default can only resolve to the Ascend driver.
+2. New test `tests/utils/kernel/linear_cross_entropy/test_lce_asc_triton_driver_on_cpu.py`: six CPU tests with
+   stand-ins for both `DriverConfig` layouts. Matches the `tests/**/test_*_on_cpu.py` pattern of
+   `.github/workflows/cpu_unit_tests.yml`.
+
+`active` is deliberately not read where `_active` exists: on the newer layouts it is a property whose lookup runs
+the default driver selection that the helper exists to bypass.
+
+## Validation (2026-12-03, CPU only, on `1db47abe`)
+
+Scratch venv inside the watch root (`work/scratch/venv`): Python 3.14.4, `torch 2.15.0+cpu`, `pytest 9.2.0`, no
+Triton installed.
+
+- `python -m pytest -q -p no:cacheprovider tests/utils/kernel/linear_cross_entropy/test_lce_asc_triton_driver_on_cpu.py`:
+  **6 passed**.
+- The same command on unmodified `main` (`45251090`) with the new test file added: **1 failed, 5 passed**. The
+  failure is `test_guard_accepts_the_triton_ascend_32_driver_config` at `lce_asc.py:114`,
+  `AttributeError: 'LegacyDriverConfig' object has no attribute '_active'. Did you mean: 'active'?`. The five tests
+  that pin the behaviour on the newer layout pass on both versions, so that behaviour is unchanged.
+- `ruff 0.12.2` check and `ruff format --check`: clean on both files. `mypy 1.17.0`: `Success: no issues found in
+  2 source files`. `python -m py_compile`: clean. Versions are the ones pinned in `.pre-commit-config.yaml`.
+- `tests/special_sanity/check_license.py` on both directories: 14 files, no assertion.
+  `tests/special_sanity/validate_structure.py`: OK.
+- **Not run:** the full `pre-commit run --all-files`, the `cpu_unit_tests` workflow, and anything on NPU.
+
+## What is not established
+
+- **Whether the `lce_asc` kernels run on `triton 3.5.0` / `triton_ascend 3.2.2` / `torch_npu 2.8.0.post2`.** They
+  have only been seen to run on `triton 3.6.0` / `triton_ascend 3.6.0.post2` / `torch_npu 2.10.0.post7`. This
+  change removes the crash at the driver guard and nothing else.
+- Whether `torch.npu.get_device_properties()` exposes `cube_core_num` / `vector_core_num` on `torch_npu
+  2.8.0.post2` (`lce_asc.py:131` reads both).
+- For triton-ascend 3.6 the `_active` layout is inferred from the vLLM-image jobs running this path without the
+  error; only upstream Triton `v3.5.0` / `v3.6.0` and triton-ascend `v3.2.1` were read as source.
+
+**The NPU check is the job itself:** `quick_start_qwen3_0_6b_fsdp2_sglang_ascend`, 18:05 UTC wave. It should get
+past the reference model's `compute_log_prob` and log `Training Progress: 100%|██████████| 1/1`. If it then fails
+further along, the alternatives are to make the kernels work on the older stack, to run the SGLang nightly jobs
+with `actor_rollout_ref.model.use_fused_kernels=False` until their image moves to the newer Triton, or to move them
+to the CANN 9.1.0 image. None of those was prepared: each would be a guess without a run to read.
+
+## Related upstream
+
+- #8888 — introduced the guard (`git log -S"_triton_driver._active"`), merged 2026-11-30 04:53 UTC.
+- #8926 — turned the fused kernels on by default, merged 2026-12-01 06:32 UTC. Its description says hardware
+  kernel execution "is delegated to CI".
+- Duplicate-work checks (2026-12-03): no issue or PR mentions `DriverConfig`, `lce_asc`, the guard or the job
+  name. Open PRs on the fused linear cross entropy (#8864, #8378, #8904, #8441 and others) were listed; #8378 and
+  #8864 edit the pre-split single-file `linear_cross_entropy.py` and do not touch this file.
+- **Merge order:** #8978 (`[BREAKING]… reorganize package hierarchy`, open, head `43252586`) moves this file to
+  `verl/workers/kernel/linear_cross_entropy/triton/lce_asc.py` with an unchanged blob (`d595849a…`), so it carries
+  the defect. If #8978 lands first, this branch needs a rebase that carries the fix and the test to the new paths.
+- No PR exists from this branch (`gh pr list --head lxb007981:ci-fix/ascend-lce-triton-driver-config --state all`).

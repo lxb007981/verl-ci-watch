@@ -31,7 +31,7 @@ trained 15 of 15 steps: [142106710200](https://github.com/verl-project/verl/acti
 **Why this is not a duplicate.** No open PR touches this script. A search for `pipefail` in open PRs returns
 the three HCCL-diagnostics drafts #8670, #8667 and #8732 and an unrelated vLLM FP8 PR (#5153); their file
 lists do not include `tests/special_npu/nightly_ci_ascend/`. No open PR mentions the script name, and no open
-PR mentions `nightly_ascend` at all.
+PR mentions `nightly_ascend` at all. The two name searches were repeated on 2026-12-03 with the same result.
 
 **Please judge this against the contribution policy first.** verl's agent instructions ask contributors not to
 open one-off PRs for tiny edits. As a standalone change this is a one-line PR. The case for it is that the
@@ -50,7 +50,10 @@ call; the branch was kept so the option stays open.
 
 **No NPU validation.** Nothing here was run on an NPU.
 
-Commands run locally on 2026-12-01, on this branch (`7a2804d4`, based on `main` `ad1bc168`), without torch:
+Commands run locally on 2026-12-01, on this branch as it stood then (`7a2804d4`, based on `main` `ad1bc168`),
+without torch. On 2026-12-03 the branch was rebased onto `main` `45251090` and is now commit `9cc638fa`.
+`git range-diff` reports the commit `=` (identical patch), and the script file is byte-identical on both bases,
+so the stub run below carries over; it was not repeated. `bash -n` was repeated on `9cc638fa` and is clean.
 
 - `bash -n tests/special_npu/nightly_ci_ascend/run_grpo_qwen3_30b_veomni_fsdp.sh`: clean.
 - The script, copied with only its `LOG_DIR` line redirected to a temp directory and `python3` replaced by a
@@ -75,7 +78,9 @@ What is **not** established:
 - The full pre-commit suite was not run.
 
 The job that should verify this is `nightlyCI_grpo-qwen3-30b-veomni-fsdp_ascend` (19:00 UTC wave). It should
-stay green and reach `Training Progress: 100%|██████████| 15/15`, as it did on Nov 30.
+stay green and reach `Training Progress: 100%|██████████| 15/15`, as it did on Nov 30
+([142106710200](https://github.com/verl-project/verl/actions/runs/46491986693/job/142106710200)) and on Dec 1
+([142914741982](https://github.com/verl-project/verl/actions/runs/46723429204/job/142914741982), 15/15 in 23:56).
 
 AI assistance: this branch was prepared by an automated agent (Claude) from nightly CI logs. No human has
 reviewed or run it yet.

@@ -10,10 +10,10 @@
 >   one-line change. Keep it, fold it into a broader change to the nightly scripts, or drop it — the
 >   reviewer's call. The same gap is why this job could pass green for four nights while crashing.
 
-- **Branch:** `ci-fix/ascend-veomni-pin-skip-frozen-ple` (one commit, `7a2804d4`, on `origin/main` `ad1bc168`)
+- **Branch:** `ci-fix/ascend-veomni-pin-skip-frozen-ple` (one commit, `9cc638fa`, on `origin/main` `45251090`)
 - **Fork branch URL:** https://github.com/lxb007981/verl/tree/ci-fix/ascend-veomni-pin-skip-frozen-ple
 - **Compare link:** https://github.com/verl-project/verl/compare/main...lxb007981:ci-fix/ascend-veomni-pin-skip-frozen-ple
-- **PR body to reuse:** `state/pending-prs/ci-fix-ascend-veomni-pin-skip-frozen-ple.body.md` (no PR opened; rewritten on 2026-12-01)
+- **PR body to reuse:** `state/pending-prs/ci-fix-ascend-veomni-pin-skip-frozen-ple.body.md` (no PR opened; rewritten on 2026-12-01, rebase noted 2026-12-03)
 - **PR title:** `[ci] fix: propagate the trainer exit status in the VeOmni Ascend nightly script`
   (the earlier title named the pin alignment too; that part is upstream)
 - **Prepared:** 2026-11-29 (commits `8b1d680a` and `6e43a37e` on `22a8903a`); **rebased 2026-11-30** onto `1b0ab73b`
@@ -24,6 +24,13 @@
   open PR updated since 2026-11-30 mentions the script. No nightly ran between the two reports (the run labelled
   2026-12-02 fired at 16:28 UTC on 2026-12-01, before the first Dec 1 wave), so "last night" above still means the night of
   2026-11-30 → 2026-12-01 and the job was not re-checked.
+- **Rebased 2026-12-03** onto `45251090` and pushed with `--force-with-lease`: `7a2804d4` -> `9cc638fa`, identical
+  patch (`git range-diff` `=`). The script file is byte-identical between `ad1bc168` and `45251090` (`git diff`
+  empty), so the stub-trainer result of 2026-12-01 carries over and was not repeated; `bash -n` was repeated on
+  `9cc638fa` and is clean. On `45251090` the script still has `set -x` on line 1 and the `tee` pipe on line 137.
+  The job trained 15/15 again on Dec 1 (job 142914741982, run 46723429204, pod 10.0.2.112, driver 25.5.1,
+  `ad1bc168`, VeOmni `3336c403`, 39 minutes). No PR exists from the branch; no open PR mentions the script or
+  `nightly_ascend` (both searches repeated tonight).
 
 ## Target job / run
 
@@ -83,7 +90,8 @@ in the log; it ends with the step 15 metrics.
 
 1. ~~Align the VeOmni pin in the three Ascend workflows with `pyproject.toml`~~ — **upstream via #8888**; dropped
    from this branch on rebase.
-2. `7a2804d4` — `[ci] fix: propagate the trainer exit status in the VeOmni Ascend nightly script`. `set -x` to
+2. `9cc638fa` (`7a2804d4` before the 2026-12-03 rebase) — `[ci] fix: propagate the trainer exit status in the
+   VeOmni Ascend nightly script`. `set -x` to
    `set -xo pipefail` in `run_grpo_qwen3_30b_veomni_fsdp.sh`. One line.
 
 ## Validation
@@ -110,7 +118,7 @@ in the log; it ends with the step 15 metrics.
 - #8825 — the regression (merged). Its companion is VeOmni PR #1497.
 - #8888 — carried the pin fix to `main` (merged 2026-11-30 04:53 UTC).
 - #8835 — the precedent: the same alignment of the three Ascend workflows after #8817 bumped `pyproject.toml`.
-- No PR exists from this branch (checked 2026-12-01 with
+- No PR exists from this branch (checked 2026-12-01 and 2026-12-03 with
   `gh pr list --head lxb007981:ci-fix/ascend-veomni-pin-skip-frozen-ple --state all`).
 
 ## Follow-ups for the human (not addressed)
