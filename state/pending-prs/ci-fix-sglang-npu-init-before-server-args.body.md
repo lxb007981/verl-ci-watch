@@ -46,6 +46,9 @@ The change calls SGLang's `init_npu_backend()` in `SGLangHttpServer.launch_serve
   [is:open transfer_to_npu sglang](https://github.com/verl-project/verl/issues?q=is%3Aopen+transfer_to_npu+sglang),
   [is:open get_device_capability](https://github.com/verl-project/verl/issues?q=is%3Aopen+get_device_capability).
   None addresses this. Not a duplicate.
+- Related but different: [#8962](https://github.com/verl-project/verl/pull/8962) (open, reported conflicting with
+  `main`) edits the same `launch_server` to default the attention backend on NPU. It does not touch `device`, so it
+  neither fixes nor duplicates this change; expect to resolve a conflict against it.
 - [x] Format the PR title as `[{modules}] {type}: {description}` (This will be checked by the CI)
   - `[rollout, sglang] fix: run SGLang's NPU backend init before building ServerArgs`
   - No API change, so no `[BREAKING]`.

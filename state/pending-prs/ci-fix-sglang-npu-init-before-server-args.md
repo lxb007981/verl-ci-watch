@@ -143,3 +143,43 @@ Scratch venv inside the watch root (`work/scratch/venv`): Python 3.14.4, `pytest
   `get_device_capability NoneType`, `ServerArgs device npu`, or the job name. The `get_device_capability` PR hits
   are older and unrelated (#8230 Blackwell MoE runner, #8284, #7134).
 - No PR exists from the branch (`gh pr list --head lxb007981:ci-fix/sglang-npu-init-before-server-args --state all`).
+- [#8962](https://github.com/verl-project/verl/pull/8962), "[rollout, sglang] fix: default to Ascend attention on NPU"
+  (open, head `755bcd23`, reported `CONFLICTING` with `main` on 2026-12-04): edits the same `launch_server`, three
+  lines, to pick the `ascend` attention backend on NPU. It does not touch `device`, so it neither fixes nor duplicates
+  this branch. It is still on the pre-#8978 path and will need a rebase of its own.
+
+## Second run of 2026-12-04: re-verification and additions
+
+A second scheduled run analysed the same night. It had checked out the kit before the first run committed, so the
+guard let it run. It pushed nothing: the fork head is still `0b520f7f`, and it changed no verdict.
+
+- **Same cause, found independently**, before it read this record. It adds four pieces of evidence:
+  - SGLang `v0.5.10` read from the tag's source archive, module-level imports walked with relative imports followed:
+    from `sglang.srt.entrypoints.http_server` 417 modules are reachable at import time and `model_runner` is not one of
+    them; from `sglang.srt.weight_sync.utils`, `model_runner` is one step away and `hardware_backend.npu.utils` the next.
+  - SGLang's `get_device()`, taken from that source and executed against a stand-in `torch`: no shim gives `npu`; the
+    shim alone gives `cuda`; the shim followed by the re-mock of `init_npu_backend()` gives `npu`.
+  - The `pip list` blocks of the Dec 2 control and of the failing job are identical apart from node process ids.
+  - MindSpeed at the image's tag, `core_r0.16.0` (the Dockerfile's checkout; `mindspeed 0.16.0 /MindSpeed` in the job
+    log, line 216): `mindspeed/megatron_adaptor.py:11` is `from torch_npu.contrib import transfer_to_npu`;
+    `patch_features` is defined at line 24 and called at line 66. The line numbers 25 and 80 quoted above are those of
+    MindSpeed's default branch (read on 2026-12-04: import at 25, `patch_features` called at 80), where the same
+    statements sit further down.
+- **Still open, checked a second way.** The import that brings `verl.workers.engine` into the server actor was not
+  found again: the walk reaches 57 verl modules from the actor module and not that one, verl declares no
+  `verl.plugins` entry point of its own, and the job log has no plugin lines.
+- **Scope.** With `device="cuda"` SGLang also skips `_handle_npu_backends` (`server_args.py:1052-1063`: NPU attention
+  backend, page size 128, prefill and graph sizes). The two Megatron+SGLang jobs fail earlier, at the Megatron-Bridge
+  import, so they have not met this yet; they would be expected to on the first image that has Megatron-Bridge and
+  MindSpeed. The fix covers all three sglang jobs.
+- **An alternative fix, drafted and not pushed.** Pass `device="npu"` to `ServerArgs` when torch_npu reports an NPU,
+  from a helper in `verl/workers/rollout/sglang/patch/sglang_patch.py`. It needs nothing beyond SGLang's public
+  `device` argument; its three CPU tests passed and it failed the NPU case with its one effective line disabled. It
+  was dropped for two reasons: one branch per signature, and the pushed branch restores exactly the state the actor
+  was in on the nights the launch worked, where the alternative leaves `torch.cuda.is_available()` answering true in
+  that process. Not kept anywhere; this paragraph is its record.
+- **Tests re-run** in a fresh venv (Python 3.14.4, `torch 2.15.0+cpu`, `pytest 9.2.0`, `ray 2.60.1`, `ruff 0.12.2`):
+  `test_sglang_npu_server_launch_on_cpu.py` **2 passed**; with `main`'s `async_sglang_server.py` in the tree,
+  **1 failed, 1 passed** (`['ServerArgs'] == ['init_npu_backend', 'ServerArgs']`). `ruff` check and format clean;
+  license, import-boundary, test-structure and naming hooks pass. `mypy` was not repeated.
+- **Duplicate-work addition:** #8962, above.
