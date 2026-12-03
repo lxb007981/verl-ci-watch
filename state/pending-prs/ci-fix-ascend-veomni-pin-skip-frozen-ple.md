@@ -5,15 +5,22 @@
 >   merged 2026-11-30 04:53 UTC), which changed the same three pin lines. The job then trained 15/15:
 >   [142106710200](https://github.com/verl-project/verl/actions/runs/46491986693/job/142106710200).
 > - On rebase the pin commit `43b3c282` was dropped ("patch contents already upstream").
-> - What remains is the `pipefail` commit alone (`7a2804d4`). **Before opening a PR for it, weigh verl's
+> - What remains is the `pipefail` commit alone (`a6bee370` after the 2026-12-04 rebase). **Before opening a PR for it, weigh verl's
 >   contribution policy** (its `CLAUDE.md`: no one-off PRs for tiny edits). As a standalone PR this is a
 >   one-line change. Keep it, fold it into a broader change to the nightly scripts, or drop it — the
 >   reviewer's call. The same gap is why this job could pass green for four nights while crashing.
 
-- **Branch:** `ci-fix/ascend-veomni-pin-skip-frozen-ple` (one commit, `9cc638fa`, on `origin/main` `45251090`)
+- **Branch:** `ci-fix/ascend-veomni-pin-skip-frozen-ple` (one commit, `a6bee370`, on `origin/main` `67507893`)
 - **Fork branch URL:** https://github.com/lxb007981/verl/tree/ci-fix/ascend-veomni-pin-skip-frozen-ple
 - **Compare link:** https://github.com/verl-project/verl/compare/main...lxb007981:ci-fix/ascend-veomni-pin-skip-frozen-ple
-- **PR body to reuse:** `state/pending-prs/ci-fix-ascend-veomni-pin-skip-frozen-ple.body.md` (no PR opened; rewritten on 2026-12-01, rebase noted 2026-12-03)
+- **PR body to reuse:** `state/pending-prs/ci-fix-ascend-veomni-pin-skip-frozen-ple.body.md` (no PR opened; rewritten on 2026-12-01, rebases noted 2026-12-03 and 2026-12-04)
+- **Rebased 2026-12-04** onto `67507893` and pushed with `--force-with-lease`: `9cc638fa` -> `a6bee370`, identical
+  patch (`git range-diff` `=`). #8978 landed in between; it did not touch the script (`git diff` empty between
+  `45251090` and `67507893`), so the stub-trainer result of 2026-12-01 carries over and was not repeated. `bash -n`
+  repeated on `a6bee370`: clean. On `67507893` the script still has `set -x` on line 1 and the `tee` pipe on line
+  137. The job trained 15/15 again on Dec 3 (job 144524074113, run 47182154587, pod 10.0.0.147, driver 25.5.1,
+  VeOmni `3336c403`, 21:46 of training, 37 minutes end to end, no traceback). No PR exists from the branch; no open
+  PR mentions the script (both searched 2026-12-04).
 - **PR title:** `[ci] fix: propagate the trainer exit status in the VeOmni Ascend nightly script`
   (the earlier title named the pin alignment too; that part is upstream)
 - **Prepared:** 2026-11-29 (commits `8b1d680a` and `6e43a37e` on `22a8903a`); **rebased 2026-11-30** onto `1b0ab73b`
@@ -90,7 +97,7 @@ in the log; it ends with the step 15 metrics.
 
 1. ~~Align the VeOmni pin in the three Ascend workflows with `pyproject.toml`~~ — **upstream via #8888**; dropped
    from this branch on rebase.
-2. `9cc638fa` (`7a2804d4` before the 2026-12-03 rebase) — `[ci] fix: propagate the trainer exit status in the
+2. `a6bee370` (`9cc638fa` before the 2026-12-04 rebase, `7a2804d4` before 2026-12-03) — `[ci] fix: propagate the trainer exit status in the
    VeOmni Ascend nightly script`. `set -x` to
    `set -xo pipefail` in `run_grpo_qwen3_30b_veomni_fsdp.sh`. One line.
 

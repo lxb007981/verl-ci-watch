@@ -51,9 +51,10 @@ call; the branch was kept so the option stays open.
 **No NPU validation.** Nothing here was run on an NPU.
 
 Commands run locally on 2026-12-01, on this branch as it stood then (`7a2804d4`, based on `main` `ad1bc168`),
-without torch. On 2026-12-03 the branch was rebased onto `main` `45251090` and is now commit `9cc638fa`.
-`git range-diff` reports the commit `=` (identical patch), and the script file is byte-identical on both bases,
-so the stub run below carries over; it was not repeated. `bash -n` was repeated on `9cc638fa` and is clean.
+without torch. The branch was rebased onto `main` `45251090` on 2026-12-03 (`9cc638fa`) and onto `main`
+`67507893` on 2026-12-04, where it is now commit `a6bee370`. Each `git range-diff` reports the commit `=` (identical
+patch), and the script file is byte-identical on all three bases,
+so the stub run below carries over; it was not repeated. `bash -n` was repeated on each rebased commit and is clean.
 
 - `bash -n tests/special_npu/nightly_ci_ascend/run_grpo_qwen3_30b_veomni_fsdp.sh`: clean.
 - The script, copied with only its `LOG_DIR` line redirected to a temp directory and `python3` replaced by a
