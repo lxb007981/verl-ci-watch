@@ -145,3 +145,18 @@ in the log; it ends with the step 15 metrics.
   (job 142028661596 on 2026-11-30 17:08 UTC). Three sibling scripts already run under `set -xeuo pipefail`.
 - A green `nightlyCI_grpo-qwen3-30b-veomni-fsdp_ascend` is still not evidence that training ran, until the
   remaining commit lands. Check that the job takes about 40 minutes and logs `Training Progress: 100%|██████████| 15/15`.
+
+## Second run of 2026-12-05: re-verification
+
+A second scheduled run analysed the same night, after the first one had committed. It pushed nothing: the fork head is
+still `3913e674`.
+
+- **Same patch.** The old commit `a6bee370` cannot be fetched by hash from the fork; through the commits API the
+  script's blob is `f8deaed4…` there and on the rebased commit.
+- **Exit status, checked with the script's own text** (`work/scratch/check_veomni_pipefail.py`): its first line and its
+  final pipeline, with the trainer swapped for a stub that exits 0 or 1 and the setup in between left out. `main`
+  (`set -x`): 1 -> 0, 0 -> 0. The branch (`set -xo pipefail`): 1 -> 1, 0 -> 0. The tee'd log is written in all four
+  cases. `bash -n`: clean.
+- **The job, checked by hand again:** `Training Progress: 100%|██████████| 15/15 [17:25<00:00, 67.02s/it]`, no traceback,
+  29 minutes end to end ([145293238308](https://github.com/verl-project/verl/actions/runs/47405043029/job/145293238308)).
+  So the "about 40 minutes" in the follow-up above is an upper figure: tonight a healthy run took 29.

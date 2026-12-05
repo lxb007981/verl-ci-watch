@@ -147,7 +147,9 @@ Triton installed.
   have only been seen to run on `triton 3.6.0` / `triton_ascend 3.6.0.post2` / `torch_npu 2.10.0.post7`. This
   change removes the crash at the driver guard and nothing else.
 - Whether `torch.npu.get_device_properties()` exposes `cube_core_num` / `vector_core_num` on `torch_npu
-  2.8.0.post2` (`lce_asc.py:131` reads both).
+  2.8.0.post2` (`lce_asc.py:131` reads both). **Narrowed on 2026-12-05 by the second run, by source:** both fields are
+  in every revision of torch_npu's 2.8.0 line since `4145d84c9a` (2025-07-28), and the image's wheel is a later build.
+  See "Second run of 2026-12-05" at the end.
 - For triton-ascend 3.6 the `_active` layout is inferred from the vLLM-image jobs running this path without the
   error; only upstream Triton `v3.5.0` / `v3.6.0` and triton-ascend `v3.2.1` were read as source.
 
@@ -229,3 +231,34 @@ there). Pushed with `--force-with-lease` on the old head.
 
 **Duplicate-work checks, repeated 2026-12-05:** no open PR for `_ensure_ascend_triton_driver` or
 `LegacyDriverConfig _active triton_ascend`; no issue or PR for `DriverConfig`. No PR exists from the branch.
+
+## Second run of 2026-12-05: re-verification and additions
+
+A second scheduled run analysed the same night, after the first one had committed. It pushed nothing: the fork head is
+still `562baac9`, and `origin/main` is still `acaee214`. Its part of the report is the last section of
+`reports/2026-12-05.md`.
+
+- **Same patch, checked another way.** The old commit `69a61625` cannot be fetched by hash from the fork. Through the
+  commits API: the test file's blob is `dddc9476…` before and after the rebase, and the `lce_asc.py` hunk is the same
+  eleven added and one removed lines, its header moved from line 111 to 112.
+- **The guard, executed here without torch.** `_ensure_ascend_triton_driver` was compiled on its own out of `main`'s
+  file and out of the branch's file, and run against the stand-in layouts of the branch's own test with a stdlib
+  script (`work/scratch/check_lce_guard.py`; not the pytest file). `main`: the triton-ascend 3.2 layout raises
+  `AttributeError: 'LegacyDriverConfig' object has no attribute '_active'`, the other five scenarios pass. The branch:
+  all six pass. `py_compile`: clean.
+- **Addition, by source: the core-count fields exist on that torch_npu.** `Ascend/pytorch` commit `4145d84c9a`
+  ("get_device_properties add properties and gracefully handle missing ones", 2025-07-28) added `cube_core_num` and
+  `vector_core_num` to `NPUDeviceProp`, as `def_readonly` fields filled from `aclGetDeviceCapability`, in
+  `torch_npu/csrc/npu/Module.cpp`. It precedes the 2.8.0rc1 release commit `ae67dca561` (2025-08-07; 23 commits later,
+  none apart). The two fields are present at four revisions I read after it: `206549c34f` (2025-11-12),
+  `bf63a93b34` (2026-01-08), `a991e2afcd` (2026-01-28) and the tip of branch `v2.8.0`. The image's wheel is a build of
+  that branch between 2025-12-05 and 2026-01-08: its `torch.npu.get_device_capability` is still the stub that warns
+  (implemented in `ae82892c40`, 2026-01-23), and in its `torch_npu/npu/__init__.py` that warning is on line 488,
+  between line 485 at `05d077d01b` (2025-12-05) and line 493 at `bf63a93b34`. So `_device_core_counts` should find its
+  attributes on the SGLang image.
+- **Still not shown on the device:** that the two values are non-zero on A3 under that driver, and that the kernels
+  compile and run on `triton 3.5.0` / `triton_ascend 3.2.2`. The fix removes the crash at the guard and nothing else.
+- **The PR body carries this now.** The second half of its "What this change does not establish" paragraph was replaced
+  by one sentence with the finding and its basis. The edit is far below the lines `check_pr_description.py` compares.
+- **Not repeated:** the pytest file (it needs torch), `ruff`, the hooks, the PR gate, anything on NPU. The first run's
+  results above stand.

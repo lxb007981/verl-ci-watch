@@ -107,8 +107,10 @@ these two files mypy only checks that they parse.
 
 **What this change does not establish.** It removes the crash at the driver guard and nothing else. The `lce_asc`
 kernels have only been seen to run on `triton 3.6.0` / `triton_ascend 3.6.0.post2` / `torch_npu 2.10.0.post7`.
-Whether they compile and run on `triton 3.5.0` / `triton_ascend 3.2.2` / `torch_npu 2.8.0.post2`, and whether
-`torch.npu.get_device_properties()` exposes `cube_core_num` / `vector_core_num` on that `torch_npu`, is unknown.
+Whether they compile and run on `triton 3.5.0` / `triton_ascend 3.2.2` / `torch_npu 2.8.0.post2` is unknown.
+`torch.npu.get_device_properties()` should expose `cube_core_num` / `vector_core_num` on that `torch_npu`: read from
+source and not run on the device, torch_npu's 2.8.0 line has carried both in `NPUDeviceProp` since `Ascend/pytorch`
+commit `4145d84c9a` (2025-07-28), and the image's build is later.
 If the job fails further along with this change, the alternatives are to make the kernels work on the older stack,
 to run the SGLang nightly jobs with `actor_rollout_ref.model.use_fused_kernels=False` until their image moves to
 the newer Triton, or to move them to the CANN 9.1.0 image. I did not prepare any of those: each would be a guess

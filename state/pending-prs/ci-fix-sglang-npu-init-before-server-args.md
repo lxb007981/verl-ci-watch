@@ -281,3 +281,40 @@ here. The fix does not depend on the answer: it restores SGLang's own init in th
 **Duplicate-work checks, repeated 2026-12-05:** no open PR or issue for `init_npu_backend`, `transfer_to_npu sglang`,
 `ServerArgs device npu`, `get_device_capability` (one unrelated closed issue, #3028) or the job name. No PR exists from
 the branch. #8962 is unchanged: open, not a draft, head `755bcd23`, `CONFLICTING` with `main`, last updated 2026-12-02.
+
+## Second run of 2026-12-05: re-verification and additions
+
+A second scheduled run analysed the same night, after the first one had committed. It pushed nothing: the fork head is
+still `3f69526f`, and `origin/main` is still `acaee214`. It changed no verdict. Its part of the report is the last
+section of `reports/2026-12-05.md`.
+
+- **Tests re-run here**: `pytest 9.2.0` in a fresh venv under `work/scratch/`, no torch, SGLang or torch_npu, work clone
+  at `3f69526f`. `test_sglang_npu_server_launch_on_cpu.py`: **2 passed**; with `test_pd_contracts_on_cpu.py` and
+  `test_multi_pd_contracts_on_cpu.py`: **198 passed**; with `main`'s `async_sglang_server.py` placed over the branch's:
+  **1 failed, 1 passed** (`['ServerArgs'] == ['init_npu_backend', 'ServerArgs']`). `py_compile`: clean.
+- **The condition is a constant, checked.** `is_npu_available` is a module-level bool on `acaee214`
+  (`verl/utils/distributed/device.py:62`, `is_npu_available = is_torch_npu_available()`). So `if is_npu_available:` is
+  not an always-true function object, and a CUDA launch does not reach the import. The branch adds the name to an
+  import that `main` already has on line 46.
+- **SGLang v0.5.10's `init_npu_backend`, read from the tag again**
+  (`python/sglang/srt/hardware_backend/npu/utils.py`). It is wrapped in `_call_once`. It asserts `is_npu()`, imports
+  `sgl_kernel_npu`, `torch_npu` and `torch_npu.contrib.transfer_to_npu`, sets `torch.cuda.is_available = lambda: False`,
+  and sets `torch_npu.npu.config.allow_internal_format = True` and `set_compile_mode(jit_compile=False)`. The last two
+  are process-wide settings. By the analysis of 2026-12-04 the actor already ran this function on the nights the launch
+  worked, through the `model_runner` import, so the branch restores what the actor had and adds nothing else. I did not
+  re-fetch the control log tonight.
+- **Same patch, checked another way.** The old commit `0b520f7f` cannot be fetched by hash from the fork. Through the
+  commits API its `async_sglang_server.py` blob is `bfafdad0…` and its test blob `aea70faa…`, both identical to the
+  rebased commit.
+- **The import question, two more candidates excluded.** The NPU platform's `get_ray_init_kwargs`
+  (`verl/plugin/platform/platform_npu.py:148-157`) returns one environment variable,
+  `RAY_EXPERIMENTAL_NOSET_ASCEND_RT_VISIBLE_DEVICES`, and `get_ppo_ray_runtime_env`
+  (`verl/trainer/constants_ppo.py:152-207`) environment variables only. A search of `verl/`, `tests/`, `examples/` and
+  `.github/` on `acaee214` finds `worker_process_setup_hook` only in a docstring (`platform_base.py:264`) and a comment
+  (`main_ppo.py:81`): no code sets one. On the log order: the actor's constructor print is at log:2085, after the
+  adaptor line at log:2081 and about eight seconds after the shim's warning at log:1888. Ray tails a worker's stdout and
+  stderr separately, so this does not place the import before the constructor or inside it. Still not found; the fix
+  does not depend on it.
+- **Upstream unchanged:** [#8962](https://github.com/verl-project/verl/pull/8962) open, `CONFLICTING`, head `755bcd23`;
+  no PR from the branch; a search of open PRs for `init_npu_backend` or `transfer_to_npu` returns nothing.
+- **Not repeated:** `ruff`, the hooks, the PR gate, anything on NPU.
