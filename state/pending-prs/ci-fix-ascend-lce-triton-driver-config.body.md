@@ -18,8 +18,8 @@ File "/__w/verl/verl/verl/utils/kernel/linear_cross_entropy/triton/lce_asc.py", 
 AttributeError: 'DriverConfig' object has no attribute '_active'
 ```
 
-(The path is the one the job logged before #8978; the file is now under `verl/workers/kernel/`, with an unchanged
-blob.)
+(The path is the one the job logged before #8978. The file is now under `verl/workers/kernel/`, and this line is
+unchanged there, at line 115; #9009 has since changed the rest of the file.)
 
 Called from `engine_workers.py:781 compute_log_prob` (the reference model) -> `dense_common.py:282
 forward_with_triton_backend` -> `lce_asc.py:601 efficient_entropy_forward` -> `:128 _get_npu_core_counts`.
@@ -40,11 +40,14 @@ The job failed the same way again the next night, on `main` `45251090`:
 [143656591543](https://github.com/verl-project/verl/actions/runs/46935676387/job/143656591543), same frames and same
 error on eight ranks, training step exit code 1 at 2026-12-02 18:15:33 UTC.
 
-**On Dec 3 the job failed earlier and did not reach this code.** After #8978 (`67507893`) the SGLang server dies at
-launch, because SGLang resolves its device as `cuda`
-([144480421543](https://github.com/verl-project/verl/actions/runs/47170006155/job/144480421543)). That has its own
+**On Dec 3 and Dec 4 the job failed earlier and did not reach this code.** After #8978 (`67507893`) the SGLang server
+dies at launch, because SGLang resolves its device as `cuda`
+([144480421543](https://github.com/verl-project/verl/actions/runs/47170006155/job/144480421543),
+[145254228217](https://github.com/verl-project/verl/actions/runs/47393911020/job/145254228217)). That has its own
 fix, `ci-fix/sglang-npu-init-before-server-args`. Both are needed for the job to pass; they touch different files.
-This defect is still on `main`: #8978 moved the file without changing it (blob `d595849a…`).
+This defect is still on `main` (`acaee214`): #8978 moved the file without changing it, and #9009 later changed the
+rest of the file but left this guard as it was. The guard is the only code in `verl/` that reads Triton's driver
+selection, and `requirements-npu.txt` still pins `triton-ascend==3.2.2`.
 
 ### Checklist Before Starting
 
@@ -53,6 +56,7 @@ This defect is still on `main`: #8978 moved the file without changing it (blob `
   [is:open DriverConfig](https://github.com/verl-project/verl/issues?q=is%3Aopen+DriverConfig),
   [is:open lce_asc](https://github.com/verl-project/verl/issues?q=is%3Aopen+lce_asc).
   None touches this guard. #8378 and #8864 edit the pre-split single-file `linear_cross_entropy.py`. Not a duplicate.
+  (Searched again on 2026-12-05 for the guard, for `DriverConfig` and for the `_active` error, with the same result.)
 - [x] Format the PR title as `[{modules}] {type}: {description}` (This will be checked by the CI)
   - `[hardware, training_utils] fix: accept the triton-ascend 3.2 driver config in the Ascend LCE kernel`
   - No API change, so no `[BREAKING]`.
@@ -63,8 +67,9 @@ This defect is still on `main`: #8978 moved the file without changing it (blob `
 the upstream Triton sources. The CPU tests below check the guard's control flow against stand-ins of the two
 `DriverConfig` layouts; they do not compile or run a Triton kernel.
 
-CPU-only, on commit `69a61625` (rebased onto `main` `67507893` on 2026-12-04; Python 3.14, `torch 2.15.0+cpu`,
-`pytest 9.2.0`, no Triton installed), run from the repo root:
+CPU-only, on commit `562baac9` (rebased onto `main` `acaee214` on 2026-12-05; earlier `69a61625` on `67507893`
+and `1db47abe` on `45251090`; Python 3.14, `torch 2.15.0+cpu`, `pytest 9.2.0`, no Triton installed), run from the
+repo root:
 
 ```bash
 python -m pytest -q -p no:cacheprovider \
@@ -73,7 +78,7 @@ python -m pytest -q -p no:cacheprovider \
 ```
 
 With only `verl/workers/kernel/linear_cross_entropy/triton/lce_asc.py` put back to `main`'s version: `1 failed,
-5 passed`. The failure is `test_guard_accepts_the_triton_ascend_32_driver_config`, at `lce_asc.py:114`, with
+5 passed`. The failure is `test_guard_accepts_the_triton_ascend_32_driver_config`, at `lce_asc.py:115`, with
 `AttributeError: 'LegacyDriverConfig' object has no attribute '_active'. Did you mean: 'active'?`. The five tests
 that pin the existing behaviour on the newer layout pass on both versions.
 
@@ -85,9 +90,13 @@ mypy <the same two files>                                                       
 python -m py_compile <the same two files>
 python tests/special_sanity/check_license.py --directories tests/utils/kernel/linear_cross_entropy
 python tests/special_sanity/validate_structure.py                                        # Tests folder structure looks good
+python tests/special_sanity/check_import_boundaries.py --directory ./verl               # passed across 319 files
+python tests/special_sanity/check_pr_title.py    # with PR_TITLE set to the title above: PR title is valid
 ```
 
-`ruff 0.12.2` and `mypy 1.17.0`, the versions pinned in `.pre-commit-config.yaml`.
+`ruff 0.12.2` and `mypy 1.17.0`, the versions pinned in `.pre-commit-config.yaml`. The mypy line is worth little
+here: `pyproject.toml` sets `ignore_errors = true` under `[tool.mypy]` and lifts it for three other modules, so for
+these two files mypy only checks that they parse.
 
 **Not run:** the full `pre-commit run --all-files`, the `cpu_unit_tests` workflow (the new file matches its
 `tests/**/test_*_on_cpu.py` pattern), and anything on NPU.

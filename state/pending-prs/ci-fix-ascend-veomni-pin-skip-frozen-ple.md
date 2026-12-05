@@ -5,15 +5,23 @@
 >   merged 2026-11-30 04:53 UTC), which changed the same three pin lines. The job then trained 15/15:
 >   [142106710200](https://github.com/verl-project/verl/actions/runs/46491986693/job/142106710200).
 > - On rebase the pin commit `43b3c282` was dropped ("patch contents already upstream").
-> - What remains is the `pipefail` commit alone (`a6bee370` after the 2026-12-04 rebase). **Before opening a PR for it, weigh verl's
+> - What remains is the `pipefail` commit alone (`3913e674` after the 2026-12-05 rebase). **Before opening a PR for it, weigh verl's
 >   contribution policy** (its `CLAUDE.md`: no one-off PRs for tiny edits). As a standalone PR this is a
 >   one-line change. Keep it, fold it into a broader change to the nightly scripts, or drop it — the
 >   reviewer's call. The same gap is why this job could pass green for four nights while crashing.
 
-- **Branch:** `ci-fix/ascend-veomni-pin-skip-frozen-ple` (one commit, `a6bee370`, on `origin/main` `67507893`)
+- **Branch:** `ci-fix/ascend-veomni-pin-skip-frozen-ple` (one commit, `3913e674`, on `origin/main` `acaee214`)
 - **Fork branch URL:** https://github.com/lxb007981/verl/tree/ci-fix/ascend-veomni-pin-skip-frozen-ple
 - **Compare link:** https://github.com/verl-project/verl/compare/main...lxb007981:ci-fix/ascend-veomni-pin-skip-frozen-ple
-- **PR body to reuse:** `state/pending-prs/ci-fix-ascend-veomni-pin-skip-frozen-ple.body.md` (no PR opened; rewritten on 2026-12-01, rebases noted 2026-12-03 and 2026-12-04)
+- **PR body to reuse:** `state/pending-prs/ci-fix-ascend-veomni-pin-skip-frozen-ple.body.md` (no PR opened; rewritten on 2026-12-01, rebases noted 2026-12-03, 2026-12-04 and 2026-12-05)
+- **Rebased 2026-12-05** onto `acaee214` and pushed with `--force-with-lease`: `a6bee370` -> `3913e674`, identical
+  patch (`git range-diff` `=`). Ten commits landed on `main` in between; none touches the script, whose blob is
+  `77376417…` on `45251090`, `67507893` and `acaee214` alike. On `acaee214` it still has `set -x` on line 1 and the
+  `tee` pipe on line 137. The stub-trainer table was repeated on both revisions tonight and gives the same result:
+  trainer exit 1 -> script exit 0 on `main`, 1 -> 1 on this branch; `bash -n` clean on `3913e674`. The job trained 15/15
+  again on Dec 4 (job 145293238308, run 47405043029, pod `10.0.0.142`, driver `26.0.rc3`, VeOmni `3336c403`, 17:25 of
+  training, 28 minutes end to end, no traceback). No PR exists from the branch; no open PR mentions the script or
+  `pipefail veomni` (both searched 2026-12-05).
 - **Rebased 2026-12-04** onto `67507893` and pushed with `--force-with-lease`: `9cc638fa` -> `a6bee370`, identical
   patch (`git range-diff` `=`). #8978 landed in between; it did not touch the script (`git diff` empty between
   `45251090` and `67507893`), so the stub-trainer result of 2026-12-01 carries over and was not repeated. `bash -n`
@@ -97,7 +105,8 @@ in the log; it ends with the step 15 metrics.
 
 1. ~~Align the VeOmni pin in the three Ascend workflows with `pyproject.toml`~~ — **upstream via #8888**; dropped
    from this branch on rebase.
-2. `a6bee370` (`9cc638fa` before the 2026-12-04 rebase, `7a2804d4` before 2026-12-03) — `[ci] fix: propagate the trainer exit status in the
+2. `3913e674` (`a6bee370` before the 2026-12-05 rebase, `9cc638fa` before 2026-12-04, `7a2804d4` before
+   2026-12-03) — `[ci] fix: propagate the trainer exit status in the
    VeOmni Ascend nightly script`. `set -x` to
    `set -xo pipefail` in `run_grpo_qwen3_30b_veomni_fsdp.sh`. One line.
 

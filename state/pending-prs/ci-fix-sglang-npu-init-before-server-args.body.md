@@ -19,6 +19,8 @@ Job [144480421543](https://github.com/verl-project/verl/actions/runs/47170006155
 (2026-12-03 18:08 UTC, `main` `67507893`, image `latest-sglang-a3-ubuntu`: sglang 0.5.10, `torch_npu 2.8.0.post2`,
 `triton 3.5.0`, `triton_ascend 3.2.2`, MindSpeed 0.16.0). The night before, on `main` `45251090` and the same image,
 the server came up: [143656591543](https://github.com/verl-project/verl/actions/runs/46935676387/job/143656591543).
+It failed the same way the next night on `main` `acaee214`:
+[145254228217](https://github.com/verl-project/verl/actions/runs/47393911020/job/145254228217).
 
 **Cause.** Line 1082 is inside `if self.device == "cuda":`. verl leaves `device` unset, and SGLang infers it with
 `get_device()`, which answers `"cuda"` whenever `torch.cuda.is_available()` is true. On Ascend that is true only
@@ -45,7 +47,7 @@ The change calls SGLang's `init_npu_backend()` in `SGLangHttpServer.launch_serve
   [is:open init_npu_backend](https://github.com/verl-project/verl/issues?q=is%3Aopen+init_npu_backend),
   [is:open transfer_to_npu sglang](https://github.com/verl-project/verl/issues?q=is%3Aopen+transfer_to_npu+sglang),
   [is:open get_device_capability](https://github.com/verl-project/verl/issues?q=is%3Aopen+get_device_capability).
-  None addresses this. Not a duplicate.
+  None addresses this. Not a duplicate. (Searched again on 2026-12-05, with the same result.)
 - Related but different: [#8962](https://github.com/verl-project/verl/pull/8962) (open, reported conflicting with
   `main`) edits the same `launch_server` to default the attention backend on NPU. It does not touch `device`, so it
   neither fixes nor duplicates this change; expect to resolve a conflict against it.
@@ -58,7 +60,8 @@ The change calls SGLang's `init_npu_backend()` in `SGLangHttpServer.launch_serve
 **Nothing was run on NPU, and this fix is not validated on NPU.** It was derived from the two job logs above and from
 the SGLang, torch_npu and MindSpeed sources at the versions the image reports.
 
-CPU-only, on commit `0b520f7f` (Python 3.14, `pytest 9.2.0`, no SGLang, no torch_npu, no device):
+CPU-only, on commit `3f69526f` (rebased onto `main` `acaee214` on 2026-12-05; first prepared as `0b520f7f` on
+`67507893` on 2026-12-04; Python 3.14, `pytest 9.2.0`, no SGLang, no torch_npu, no device):
 
 ```bash
 python -m pytest -q -p no:cacheprovider tests/workers/rollout/test_sglang_npu_server_launch_on_cpu.py
@@ -69,7 +72,7 @@ python -m pytest -q -p no:cacheprovider tests/workers/rollout/test_sglang_npu_se
 ```
 
 The new file extracts `launch_server` from the source and runs it against stand-ins, the way the neighbouring PD
-contract tests do. Against unmodified `main` (`67507893`), with only the source file swapped back, the first test
+contract tests do. Against unmodified `main` (`acaee214`), with only the source file swapped back, the first test
 fails (`['ServerArgs'] == ['init_npu_backend', 'ServerArgs']`): `1 failed, 1 passed`.
 
 ```bash
@@ -78,11 +81,14 @@ ruff check --no-cache verl/workers/rollout/sglang/async_sglang_server.py \
 ruff format --check --no-cache <the same two files>                     # 2 files already formatted
 mypy <the same two files>                                             # Success: no issues found in 2 source files
 python -m py_compile <the same two files>
-python tests/special_sanity/check_import_boundaries.py --directory ./verl   # passed across 318 files
+python tests/special_sanity/check_import_boundaries.py --directory ./verl   # passed across 319 files
 python tests/special_sanity/validate_structure.py                     # Tests folder structure looks good
+python tests/special_sanity/check_pr_title.py    # with PR_TITLE set to the title above: PR title is valid
 ```
 
-`ruff 0.12.2` and `mypy 1.17.0`, the versions pinned in `.pre-commit-config.yaml`.
+`ruff 0.12.2` and `mypy 1.17.0`, the versions pinned in `.pre-commit-config.yaml`. The mypy line is worth little
+here: `pyproject.toml` sets `ignore_errors = true` under `[tool.mypy]` and lifts it for three other modules, so for
+these two files mypy only checks that they parse.
 
 **Not run:** the full `pre-commit run --all-files`, the `cpu_unit_tests` workflow, and anything on NPU.
 
@@ -95,7 +101,10 @@ model's first `compute_log_prob`, where it fails on `AttributeError: 'DriverConf
 
 - Which import brings `verl.workers.engine` into the server actor. The log shows MindSpeed's adaptor running there,
   and that package is the only place in verl that imports it at module level, so the package is imported in the
-  actor; a static walk of the actor module's imports and a stubbed import of it did not show how. This change does
+  actor; a static walk of the actor module's imports and a stubbed import of it did not show how. On 2026-12-05 two
+  more possibilities were excluded: a walk that also follows imports nested in functions finds no import-time path
+  from the actor module to the package, and unpickling the actor's two constructor arguments in a fresh interpreter
+  does not import it either. This change does
   not depend on it. Keeping the training-engine package out of the server actor would be a separate cleanup.
 - Side effects of MindSpeed's patches now applying in the server actor. Only the log format of its warnings is
   visible so far, because the actor died at launch.

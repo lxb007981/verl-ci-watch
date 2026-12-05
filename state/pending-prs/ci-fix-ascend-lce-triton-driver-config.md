@@ -1,5 +1,16 @@
 # Pending fix branch — ci-fix/ascend-lce-triton-driver-config
 
+> **STATUS 2026-12-05: rebased again and force-pushed with lease; the defect is still on `main`, still not observed.**
+> - #9009 (`a36088ec`) landed in between and changed `triton/lce_asc.py` by 217 lines. The defect line is
+>   unchanged, now at `verl/workers/kernel/linear_cross_entropy/triton/lce_asc.py:115`, and the guard is still the only
+>   code in `verl/` that touches Triton's driver selection. The commit is `562baac9` on `main` `acaee214`, identical
+>   patch (`git range-diff` `=`).
+> - The 2026-12-04 waves again did not reach this code: the job fails earlier, at the SGLang launch
+>   ([145254228217](https://github.com/verl-project/verl/actions/runs/47393911020/job/145254228217)), which is
+>   `ci-fix/sglang-npu-init-before-server-args`. Both branches are still needed.
+> - CPU tests re-run on `562baac9`: 6 passed; with `main`'s `lce_asc.py`, 1 failed, 5 passed, at `lce_asc.py:115`.
+>   Details under "Re-verification of 2026-12-05" at the end of this record.
+
 > **STATUS 2026-12-04: rebased and force-pushed with lease; the job now fails earlier, on a different defect.**
 > - #8978 landed and moved the file. The commit is `69a61625` on `main` `67507893`: the same hunk at
 >   `verl/workers/kernel/linear_cross_entropy/triton/lce_asc.py`, and the test now imports that path. `git range-diff`
@@ -10,12 +21,13 @@
 >   `ci-fix/sglang-npu-init-before-server-args`. Both branches are needed for the job to go green; they touch
 >   different files. This one was not observed tonight: the "second night" evidence below is from Dec 2.
 
-- **Branch:** `ci-fix/ascend-lce-triton-driver-config` (one commit, `69a61625`, on `origin/main` `67507893`)
+- **Branch:** `ci-fix/ascend-lce-triton-driver-config` (one commit, `562baac9`, on `origin/main` `acaee214`)
 - **Fork branch URL:** https://github.com/lxb007981/verl/tree/ci-fix/ascend-lce-triton-driver-config
 - **Compare link:** https://github.com/verl-project/verl/compare/main...lxb007981:ci-fix/ascend-lce-triton-driver-config
 - **PR body to reuse:** `state/pending-prs/ci-fix-ascend-lce-triton-driver-config.body.md` (no PR opened; rewritten on 2026-12-04 for the new paths)
 - **PR title:** `[hardware, training_utils] fix: accept the triton-ascend 3.2 driver config in the Ascend LCE kernel`
-- **Prepared:** 2026-12-03 (commit `1db47abe` on `45251090`); **rebased 2026-12-04** onto `67507893` (`69a61625`)
+- **Prepared:** 2026-12-03 (commit `1db47abe` on `45251090`); **rebased 2026-12-04** onto `67507893` (`69a61625`);
+  **rebased 2026-12-05** onto `acaee214` (`562baac9`)
 - **Not run on NPU.** Validation is log analysis plus the CPU checks listed below.
 
 ## Target job / run
@@ -161,3 +173,59 @@ to the CANN 9.1.0 image. None of those was prepared: each would be a guess witho
 - No PR exists from this branch (`gh pr list --head lxb007981:ci-fix/ascend-lce-triton-driver-config --state all`,
   checked again 2026-12-04). No issue or PR mentions `DriverConfig`, `lce_asc` or the guard (searches repeated
   2026-12-04).
+
+## Re-verification of 2026-12-05
+
+Written by the run of 2026-12-05, after the 2026-12-04 waves, all on `main` `acaee214`.
+
+**Not observed again.** The job fails earlier, at the SGLang server launch, on the other signature: run 47393911020,
+job [145254228217](https://github.com/verl-project/verl/actions/runs/47393911020/job/145254228217) (pod `10.0.2.252`,
+driver `25.5.1`). The image is unchanged, including the stack this defect needs: `triton 3.5.0` / `triton_ascend 3.2.2`
+(log:364-365). The three vLLM-image jobs ran the same code 15/15 steps tonight on `triton 3.6.0` /
+`triton_ascend 3.6.0.post2`, as before.
+
+**What changed on `main` since the last rebase, and why the branch is still needed.**
+
+- #9009 (`a36088ec`, "support lm_head bias, logit scaling, and softcap in fused linear_cross_entropy", merged
+  2026-12-04 04:05 UTC) changed `verl/workers/kernel/linear_cross_entropy/triton/lce_asc.py` by 194 insertions and 23
+  deletions. The file's blob on `main` is now `d0d12936`, no longer `d595849a…`.
+- The defect line is unchanged and moved from 114 to 115:
+
+```
+File "verl/workers/kernel/linear_cross_entropy/triton/lce_asc.py", line 115, in _ensure_ascend_triton_driver
+    if _triton_driver is None or _triton_driver._active is not None:
+```
+
+- `_ensure_ascend_triton_driver` is still the only code in `verl/` that reads Triton's driver selection
+  (`git grep` over `verl/` for `_active`, `runtime.driver`, `driver.active`, `set_active(`, `.is_active(`: hits only in
+  this function). #9009 added a cached `_device_core_counts` next to it; `_get_npu_core_counts`, unchanged, still
+  calls the guard first.
+- `requirements-npu.txt` still pins `triton-ascend==3.2.2` (line 23), the layout without `_active`.
+
+**Rebase.** `69a61625` -> `562baac9` on `acaee214`; `git range-diff` reports the commit `=`. It applied without
+conflicts. The fix rewrites the first lines of `_ensure_ascend_triton_driver`; #9009's nearest changes are one
+import at the top of the file and the function that follows the guard (it added a cached `_device_core_counts`
+there). Pushed with `--force-with-lease` on the old head.
+
+**Tests re-run on `562baac9`**, CPU only, in a venv under `work/scratch/` (Python 3.14.4, `torch 2.15.0+cpu`,
+`pytest 9.2.0`, `ray 2.60.1`, `tensordict 0.14.3`, no Triton installed), from the repo root.
+
+- `python -m pytest -q -p no:cacheprovider tests/utils/kernel/linear_cross_entropy/test_lce_asc_triton_driver_on_cpu.py`:
+  **6 passed**.
+- With only `lce_asc.py` put back to `main`'s blob: **1 failed, 5 passed**. The failure is
+  `test_guard_accepts_the_triton_ascend_32_driver_config`, at `lce_asc.py:115`, with
+  `AttributeError: 'LegacyDriverConfig' object has no attribute '_active'. Did you mean: 'active'?`.
+- `ruff 0.12.2` check and format: clean on both files. `py_compile`: clean.
+- `check_import_boundaries.py --directory ./verl`: passed across 319 files. `validate_structure.py`: good.
+  `check_license.py --directories tests/utils/kernel/linear_cross_entropy`: no assertion.
+  `check_device_api_usage.py --directory ./verl`: every line a success or a whitelisted skip, none a failure.
+- **verl's own PR gate, run locally** at `acaee214`: `check_pr_title.py` accepts the prepared title
+  (`modules: ['hardware', 'training_utils'], type: fix`); `check_pr_description.py` accepts the prepared body.
+- `mypy 1.17.0`: `Success: no issues found in 2 source files`. **Weak evidence, as for the other branch:** verl's
+  `[tool.mypy]` sets `ignore_errors = true` except for three unrelated modules, so for these files mypy only checks
+  that they parse. The entries above that cite mypy do not say so.
+- **Not run:** the full pre-commit suite, the `cpu_unit_tests` workflow, and anything on NPU. In particular the new
+  #9009 code paths in this file were not executed.
+
+**Duplicate-work checks, repeated 2026-12-05:** no open PR for `_ensure_ascend_triton_driver` or
+`LegacyDriverConfig _active triton_ascend`; no issue or PR for `DriverConfig`. No PR exists from the branch.

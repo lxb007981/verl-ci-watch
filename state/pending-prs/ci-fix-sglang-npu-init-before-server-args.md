@@ -1,11 +1,21 @@
 # Pending fix branch — ci-fix/sglang-npu-init-before-server-args
 
-- **Branch:** `ci-fix/sglang-npu-init-before-server-args` (one commit, `0b520f7f`, on `origin/main` `67507893`)
+> **STATUS 2026-12-05: rebased and force-pushed with lease; still failing on `main` `acaee214`.**
+> - Commit `3f69526f` on `main` `acaee214` (was `0b520f7f` on `67507893`), identical patch (`git range-diff` `=`).
+>   Ten commits landed on `main` in between; none touches `async_sglang_server.py`.
+> - The 2026-12-04 waves fail the same way, four minutes in:
+>   [145254228217](https://github.com/verl-project/verl/actions/runs/47393911020/job/145254228217).
+>   Details under "Re-verification of 2026-12-05" at the end of this record.
+> - CPU tests re-run on `3f69526f`: 2 passed (198 with the neighbouring PD contract files); with `main`'s source file,
+>   1 failed, 1 passed.
+
+- **Branch:** `ci-fix/sglang-npu-init-before-server-args` (one commit, `3f69526f`, on `origin/main` `acaee214`)
 - **Fork branch URL:** https://github.com/lxb007981/verl/tree/ci-fix/sglang-npu-init-before-server-args
 - **Compare link:** https://github.com/verl-project/verl/compare/main...lxb007981:ci-fix/sglang-npu-init-before-server-args
 - **PR body to reuse:** `state/pending-prs/ci-fix-sglang-npu-init-before-server-args.body.md` (no PR opened)
 - **PR title:** `[rollout, sglang] fix: run SGLang's NPU backend init before building ServerArgs`
-- **Prepared:** 2026-12-04 (covers the night of 2026-12-02 → 2026-12-03, the 2026-12-03 waves)
+- **Prepared:** 2026-12-04 (commit `0b520f7f` on `67507893`, covering the 2026-12-03 waves); **rebased 2026-12-05** onto
+  `acaee214` (`3f69526f`)
 - **Not run on NPU.** Validation is log analysis plus the CPU checks listed below.
 
 ## Target job / run
@@ -183,3 +193,91 @@ guard let it run. It pushed nothing: the fork head is still `0b520f7f`, and it c
   **1 failed, 1 passed** (`['ServerArgs'] == ['init_npu_backend', 'ServerArgs']`). `ruff` check and format clean;
   license, import-boundary, test-structure and naming hooks pass. `mypy` was not repeated.
 - **Duplicate-work addition:** #8962, above.
+
+## Re-verification of 2026-12-05
+
+Written by the run of 2026-12-05, after the 2026-12-04 waves (17:08 / 18:05 / 19:07 UTC), all on `main` `acaee214`.
+
+**Still failing, same signature.** Run 47393911020, job
+[145254228217](https://github.com/verl-project/verl/actions/runs/47393911020/job/145254228217) (2026-12-04 18:05 UTC,
+pod `10.0.2.252`, driver `25.5.1`, CANN toolkit 8.5.0). Log: `data/2026-12-05/logs/r47393911020_145254228217_quick_start_qwen3_0_6b_fsdp2_sglang_ascend.log`.
+
+- The trainer started at 18:06:39 UTC (log:673) and exited with code 1 at 18:09:27 (log:2219, 2243). One step was configured
+  (`Total training steps: 1`, log:1590); no `Training Progress` line. The training engines were built (`actor and ref
+  model engine initialized`, log:1817, 18:08:26).
+- The first scheduler traceback (log:2015-2038) ends in the same place as on Dec 3:
+
+```
+File "/sglang/python/sglang/srt/model_executor/model_runner.py", line 507, in initialize
+    self.load_model()
+File "/sglang/python/sglang/srt/model_executor/model_runner.py", line 1082, in load_model
+    if torch.cuda.get_device_capability()[0] < 8:
+TypeError: 'NoneType' object is not subscriptable
+```
+
+- The driver then fails with `ray.exceptions.ActorDiedError: The actor died unexpectedly before finishing this task.`
+  for `class_name: SGLangHttpServer` (log:2152-2153), raised at `verl/workers/rollout/sglang/async_sglang_server.py:922`
+  in `launch_servers` (log:2147).
+- Same image as the two nights before: `sglang 0.5.10` (log:331), `sgl_kernel_npu 2026.2.1` (log:330), `mindspeed 0.16.0`
+  (log:216), `torch 2.8.0` / `torch_npu 2.8.0.post2` (log:353, 355), `triton 3.5.0` / `triton_ascend 3.2.2` (log:364-365).
+- MindSpeed's adaptor again runs inside the server actor, now with its own timestamp: the shim's ImportWarning is the
+  actor's first line (log:1888, 18:08:42.736), the adaptor logs `start to patch features in megatron adaptor` at
+  `18:08:42,878` (log:2081), and the constructor's last warning, `async_sglang_server.py:215`, at `18:08:50,572`
+  (log:2089). In the Dec 2 control the same constructor warning comes 1.8 s after the shim's line (control log:1819 and
+  1835); here it is 7.8 s. I fetched the control again tonight
+  (`extra/r46935676387_143656591543_quick_start_qwen3_0_6b_fsdp2_sglang_ascend_dec2_control.log`): no
+  `mindspeed.megatron_adaptor` line sits under a `SGLangHttpServer` pid in it.
+
+**Rebase.** `origin/main` moved from `67507893` to `acaee214` (ten commits). None touches
+`verl/workers/rollout/sglang/async_sglang_server.py`. `0b520f7f` -> `3f69526f`; `git range-diff` reports the commit `=`.
+Pushed with `--force-with-lease` on the old head. `is_npu_available` still exists in
+`verl/utils/distributed/device.py:62`, and the hunk's context lines are unchanged.
+
+**Tests re-run on `3f69526f`**, CPU only, in a venv under `work/scratch/` (Python 3.14.4, `pytest 9.2.0`; the two
+Python branches' checks also had `torch 2.15.0+cpu`, `ray 2.60.1`, `tensordict 0.14.3` installed).
+
+| check | on the branch | with `main`'s `async_sglang_server.py` |
+|---|---|---|
+| `test_sglang_npu_server_launch_on_cpu.py` | 2 passed | 1 failed, 1 passed |
+| the same plus `test_pd_contracts_on_cpu.py` and `test_multi_pd_contracts_on_cpu.py` | 198 passed | not run |
+
+The failing case is the NPU one: `['ServerArgs'] == ['init_npu_backend', 'ServerArgs']`, i.e. no NPU init before
+`ServerArgs` on `acaee214`.
+
+- `ruff 0.12.2` check and format: clean on both files. `py_compile`: clean.
+- `tests/special_sanity/check_import_boundaries.py --directory ./verl`: passed across 319 files.
+  `validate_structure.py`: good. `check_license.py --directories tests/workers/rollout`: no assertion.
+  `check_device_api_usage.py --directory ./verl`: 268 files success, none failed; the touched module is on its
+  whitelist and is skipped.
+- **verl's own PR gate, run locally** (the work clone at `acaee214`): `tests/special_sanity/check_pr_title.py` accepts
+  the prepared title (`modules: ['rollout', 'sglang'], type: fix`); `check_pr_description.py` accepts the prepared body.
+- `mypy 1.17.0`: `Success: no issues found in 2 source files`. **This is weak evidence:** verl's `[tool.mypy]` in
+  `pyproject.toml` sets `ignore_errors = true` and lifts it for three modules only (`verl.trainer.config.algorithm`,
+  `verl.trainer.ppo.core_algos`, `verl.trainer.ppo.reward`). For this branch's files mypy checks that they parse and
+  nothing more. The 2026-12-04 entries above cite mypy without that qualification.
+- **Not run:** the full pre-commit suite, the `cpu_unit_tests` workflow, and anything on NPU.
+
+**The open import question, narrowed again.** Which import brings `verl.workers.engine` into the server actor is still
+not known. Three things were excluded tonight:
+
+- A static walk of `acaee214` that follows imports at every nesting level (not only module level), resolves relative
+  imports and enters the parent packages' `__init__` files: from `verl.workers.rollout.sglang.async_sglang_server`,
+  69 verl modules are reachable at import time and 176 with deferred imports; every chain to `verl.workers.engine`
+  goes through deferred imports in `verl.trainer.distillation.*` that this job never calls. The walk finds chains where
+  they exist (from `verl.trainer.main_ppo` it reaches the package through `trainer_base` -> `engine_workers`).
+- Ray's constructor arguments. The actor is created with `config` (a `RolloutConfig` from
+  `omega_conf_to_dataclass(config.actor_rollout_ref.rollout)`) and `model_config` (the `DictConfig`
+  `config.actor_rollout_ref.model`). I rebuilt both with the job's overrides through hydra `compose`, cloudpickled them,
+  and unpickled each in a fresh interpreter with an import trace: the `RolloutConfig` loads 51 verl modules and the
+  `DictConfig` none; neither loads `verl.workers.engine`. Both classes are pickled by reference.
+- The constructor's helpers. `omega_conf_to_dataclass(..., dataclass_type=HFModelConfig)` is an `OmegaConf.to_object`,
+  not a hydra instantiate, and nothing under `verl/utils/`, `verl/plugin/`, `verl/workers/rollout/` or
+  `verl/workers/config/` imports the engine package (only a comment in `verl/workers/config/optimizer.py:225` names
+  it). The job's Ray runtime env has no worker setup hook (`ray init kwargs`, log:712).
+
+So the import happens through a real third-party import or inside Ray's worker start, neither of which can be run
+here. The fix does not depend on the answer: it restores SGLang's own init in the actor whatever imported the shim first.
+
+**Duplicate-work checks, repeated 2026-12-05:** no open PR or issue for `init_npu_backend`, `transfer_to_npu sglang`,
+`ServerArgs device npu`, `get_device_capability` (one unrelated closed issue, #3028) or the job name. No PR exists from
+the branch. #8962 is unchanged: open, not a draft, head `755bcd23`, `CONFLICTING` with `main`, last updated 2026-12-02.

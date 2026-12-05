@@ -31,7 +31,8 @@ trained 15 of 15 steps: [142106710200](https://github.com/verl-project/verl/acti
 **Why this is not a duplicate.** No open PR touches this script. A search for `pipefail` in open PRs returns
 the three HCCL-diagnostics drafts #8670, #8667 and #8732 and an unrelated vLLM FP8 PR (#5153); their file
 lists do not include `tests/special_npu/nightly_ci_ascend/`. No open PR mentions the script name, and no open
-PR mentions `nightly_ascend` at all. The two name searches were repeated on 2026-12-03 with the same result.
+PR mentions `nightly_ascend` at all. The two name searches were repeated on 2026-12-03 and on 2026-12-05 with the
+same result.
 
 **Please judge this against the contribution policy first.** verl's agent instructions ask contributors not to
 open one-off PRs for tiny edits. As a standalone change this is a one-line PR. The case for it is that the
@@ -51,10 +52,12 @@ call; the branch was kept so the option stays open.
 **No NPU validation.** Nothing here was run on an NPU.
 
 Commands run locally on 2026-12-01, on this branch as it stood then (`7a2804d4`, based on `main` `ad1bc168`),
-without torch. The branch was rebased onto `main` `45251090` on 2026-12-03 (`9cc638fa`) and onto `main`
-`67507893` on 2026-12-04, where it is now commit `a6bee370`. Each `git range-diff` reports the commit `=` (identical
-patch), and the script file is byte-identical on all three bases,
-so the stub run below carries over; it was not repeated. `bash -n` was repeated on each rebased commit and is clean.
+without torch. The branch was rebased onto `main` `45251090` on 2026-12-03 (`9cc638fa`), onto `main`
+`67507893` on 2026-12-04 (`a6bee370`) and onto `main` `acaee214` on 2026-12-05, where it is now commit
+`3913e674`. Each `git range-diff` reports the commit `=` (identical patch), and the script file is byte-identical
+on all four bases. `bash -n` was repeated on each rebased commit and is clean. The stub run below was repeated on
+2026-12-05 on unmodified `main` (`acaee214`) and on `3913e674`, with the same result. In that repeat `DEVICE=npu`
+was set in the environment, so the script's `npu` branch ran; the first run took the `gpu` branch.
 
 - `bash -n tests/special_npu/nightly_ci_ascend/run_grpo_qwen3_30b_veomni_fsdp.sh`: clean.
 - The script, copied with only its `LOG_DIR` line redirected to a temp directory and `python3` replaced by a
@@ -68,6 +71,13 @@ so the stub run below carries over; it was not repeated. `bash -n` was repeated 
   The `tee`'d log is written in all four cases. On `main` a trainer failure leaves the script at exit 0, which
   is the behaviour of the four green jobs above.
 
+  Repeated on 2026-12-05, `npu` branch:
+
+  | script | trainer exits 1 | trainer exits 0 |
+  |---|---|---|
+  | unmodified `main` (`acaee214`) | 0 | 0 |
+  | this branch (`3913e674`) | 1 | 0 |
+
 - `git range-diff` against the branch as pushed on 2026-11-30: the pin commit is gone ("patch contents already
   upstream") and this commit is reported `=` (identical patch).
 
@@ -80,8 +90,11 @@ What is **not** established:
 
 The job that should verify this is `nightlyCI_grpo-qwen3-30b-veomni-fsdp_ascend` (19:00 UTC wave). It should
 stay green and reach `Training Progress: 100%|██████████| 15/15`, as it did on Nov 30
-([142106710200](https://github.com/verl-project/verl/actions/runs/46491986693/job/142106710200)) and on Dec 1
-([142914741982](https://github.com/verl-project/verl/actions/runs/46723429204/job/142914741982), 15/15 in 23:56).
+([142106710200](https://github.com/verl-project/verl/actions/runs/46491986693/job/142106710200)), on Dec 1
+([142914741982](https://github.com/verl-project/verl/actions/runs/46723429204/job/142914741982), 15/15 in 23:56),
+on Dec 3 ([144524074113](https://github.com/verl-project/verl/actions/runs/47182154587/job/144524074113), 15/15 in
+21:46) and on Dec 4, on `main` `acaee214`
+([145293238308](https://github.com/verl-project/verl/actions/runs/47405043029/job/145293238308), 15/15 in 17:25).
 
 AI assistance: this branch was prepared by an automated agent (Claude) from nightly CI logs. No human has
 reviewed or run it yet.
