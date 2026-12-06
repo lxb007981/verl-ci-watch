@@ -20,7 +20,8 @@ Job [144480421543](https://github.com/verl-project/verl/actions/runs/47170006155
 `triton 3.5.0`, `triton_ascend 3.2.2`, MindSpeed 0.16.0). The night before, on `main` `45251090` and the same image,
 the server came up: [143656591543](https://github.com/verl-project/verl/actions/runs/46935676387/job/143656591543).
 It failed the same way the next night on `main` `acaee214`:
-[145254228217](https://github.com/verl-project/verl/actions/runs/47393911020/job/145254228217).
+[145254228217](https://github.com/verl-project/verl/actions/runs/47393911020/job/145254228217), and again on 2026-12-05
+on the same commit: [145772176966](https://github.com/verl-project/verl/actions/runs/47551551561/job/145772176966).
 
 **Cause.** Line 1082 is inside `if self.device == "cuda":`. verl leaves `device` unset, and SGLang infers it with
 `get_device()`, which answers `"cuda"` whenever `torch.cuda.is_available()` is true. On Ascend that is true only
@@ -47,7 +48,7 @@ The change calls SGLang's `init_npu_backend()` in `SGLangHttpServer.launch_serve
   [is:open init_npu_backend](https://github.com/verl-project/verl/issues?q=is%3Aopen+init_npu_backend),
   [is:open transfer_to_npu sglang](https://github.com/verl-project/verl/issues?q=is%3Aopen+transfer_to_npu+sglang),
   [is:open get_device_capability](https://github.com/verl-project/verl/issues?q=is%3Aopen+get_device_capability).
-  None addresses this. Not a duplicate. (Searched again on 2026-12-05, with the same result.)
+  None addresses this. Not a duplicate. (Searched again on 2026-12-05 and 2026-12-06, with the same result.)
 - Related but different: [#8962](https://github.com/verl-project/verl/pull/8962) (open, reported conflicting with
   `main`) edits the same `launch_server` to default the attention backend on NPU. It does not touch `device`, so it
   neither fixes nor duplicates this change; expect to resolve a conflict against it.
@@ -57,8 +58,8 @@ The change calls SGLang's `init_npu_backend()` in `SGLangHttpServer.launch_serve
 
 ### Test
 
-**Nothing was run on NPU, and this fix is not validated on NPU.** It was derived from the two job logs above and from
-the SGLang, torch_npu and MindSpeed sources at the versions the image reports.
+**Nothing was run on NPU, and this fix is not validated on NPU.** It was derived from the job logs above and from the
+SGLang, torch_npu and MindSpeed sources at the versions the image reports.
 
 CPU-only, on commit `3f69526f` (rebased onto `main` `acaee214` on 2026-12-05; first prepared as `0b520f7f` on
 `67507893` on 2026-12-04; Python 3.14, `pytest 9.2.0`, no SGLang, no torch_npu, no device):
@@ -104,7 +105,9 @@ model's first `compute_log_prob`, where it fails on `AttributeError: 'DriverConf
   actor; a static walk of the actor module's imports and a stubbed import of it did not show how. On 2026-12-05 two
   more possibilities were excluded: a walk that also follows imports nested in functions finds no import-time path
   from the actor module to the package, and unpickling the actor's two constructor arguments in a fresh interpreter
-  does not import it either. This change does
+  does not import it either. On 2026-12-06 one more candidate was excluded: the `verl.plugins` entry-point plugins that
+  `verl/__init__.py` loads at import. The trainer's main process imports `verl` at 18:06:23-18:06:26 UTC without
+  importing the shim, which such a plugin would have done. This change does
   not depend on it. Keeping the training-engine package out of the server actor would be a separate cleanup.
 - Side effects of MindSpeed's patches now applying in the server actor. Only the log format of its warnings is
   visible so far, because the actor died at launch.

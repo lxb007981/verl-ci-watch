@@ -1,5 +1,15 @@
 # Pending fix branch — ci-fix/ascend-lce-triton-driver-config
 
+> **STATUS 2026-12-06: unchanged; the defect is still on `main`, still not observed (third night).**
+> - `origin/main` did not move since 2026-12-05, so the commit stays `562baac9` on `acaee214` (its parent; ahead 1,
+>   behind 0). Nothing was pushed, and no PR was opened.
+> - The job again failed earlier, at the SGLang launch
+>   ([145772176966](https://github.com/verl-project/verl/actions/runs/47551551561/job/145772176966)). It still runs with
+>   the fused kernel on, so it will reach this guard once that launch is fixed.
+> - The guard was re-run tonight against the test's stand-in layouts, without torch: `main` fails the triton-ascend 3.2
+>   layout with the CI's `AttributeError` and passes the other five; the branch passes all six. The pytest file was not
+>   repeated. Details under "Re-verification of 2026-12-06" at the end of this record.
+
 > **STATUS 2026-12-05: rebased again and force-pushed with lease; the defect is still on `main`, still not observed.**
 > - #9009 (`a36088ec`) landed in between and changed `triton/lce_asc.py` by 217 lines. The defect line is
 >   unchanged, now at `verl/workers/kernel/linear_cross_entropy/triton/lce_asc.py:115`, and the guard is still the only
@@ -262,3 +272,28 @@ still `562baac9`, and `origin/main` is still `acaee214`. Its part of the report 
   by one sentence with the finding and its basis. The edit is far below the lines `check_pr_description.py` compares.
 - **Not repeated:** the pytest file (it needs torch), `ruff`, the hooks, the PR gate, anything on NPU. The first run's
   results above stand.
+
+## Re-verification of 2026-12-06
+
+`origin/main` is still `acaee214`, and the fork head is still `562baac9`, whose parent is `acaee214` (ahead 1, behind
+0). Nothing was pushed and no PR was opened. This section covers the 2026-12-05 waves; the report is
+`reports/2026-12-06.md`.
+
+- **Not observed for the third night.** The job failed earlier again, at the SGLang launch:
+  [145772176966](https://github.com/verl-project/verl/actions/runs/47551551561/job/145772176966), run
+  [47551551561](https://github.com/verl-project/verl/actions/runs/47551551561). No counter of this signature was moved.
+- **The defect is still on `acaee214`.** `verl/workers/kernel/linear_cross_entropy/triton/lce_asc.py` (blob `d0d12936…`)
+  reads `_triton_driver._active` on line 115, outside the `try` block. The branch changes that file only; the SGLang
+  launch branch changes `async_sglang_server.py` only.
+- **The job still reaches for this code path.** Its resolved config has `use_fused_kernels: True` and
+  `impl_backend: auto` (log:857 and 868), and the training engines were built at 18:07:53 (log:1805); only the launch
+  crash keeps the job from the reference model's first log-prob pass.
+- **The guard, executed again without torch.** `_ensure_ascend_triton_driver` was compiled on its own out of `main`'s
+  file and out of the branch's file at `562baac9`, and run against the branch's test's stand-in layouts with a stdlib
+  script (`work/scratch/lceguard.py`, written afresh tonight; not the pytest file). `main`: the triton-ascend 3.2 layout
+  raises `AttributeError: 'LegacyDriverConfig' object has no attribute '_active'`, the other five scenarios pass. The
+  branch: all six pass. `py_compile` of both files at `562baac9`: clean.
+- **Image unchanged:** the SGLang A3 image still reports `triton 3.5.0`, `triton_ascend 3.2.2`, `torch_npu 2.8.0.post2`
+  (log:353-365 of the job's log).
+- **Not repeated:** the pytest file (it needs torch), `ruff`, `mypy`, the hooks, the PR gate, anything on NPU. The
+  2026-12-05 results stand for this exact commit. No open PR mentions `lce_asc`.

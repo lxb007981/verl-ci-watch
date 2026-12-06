@@ -1,5 +1,14 @@
 # Pending fix branch — ci-fix/sglang-npu-init-before-server-args
 
+> **STATUS 2026-12-06: unchanged; still failing on `main` `acaee214`, third night.**
+> - `origin/main` did not move since 2026-12-05, so the commit stays `3f69526f` on `acaee214` (its parent; ahead 1,
+>   behind 0). Nothing was pushed, and no PR was opened.
+> - The 2026-12-05 waves fail the same way, four minutes in:
+>   [145772176966](https://github.com/verl-project/verl/actions/runs/47551551561/job/145772176966).
+>   Details under "Re-verification of 2026-12-06" at the end of this record.
+> - Re-run tonight without torch: `py_compile` of both files, clean. The pytest suites were not repeated; the
+>   2026-12-05 results stand for this exact commit.
+
 > **STATUS 2026-12-05: rebased and force-pushed with lease; still failing on `main` `acaee214`.**
 > - Commit `3f69526f` on `main` `acaee214` (was `0b520f7f` on `67507893`), identical patch (`git range-diff` `=`).
 >   Ten commits landed on `main` in between; none touches `async_sglang_server.py`.
@@ -318,3 +327,40 @@ section of `reports/2026-12-05.md`.
 - **Upstream unchanged:** [#8962](https://github.com/verl-project/verl/pull/8962) open, `CONFLICTING`, head `755bcd23`;
   no PR from the branch; a search of open PRs for `init_npu_backend` or `transfer_to_npu` returns nothing.
 - **Not repeated:** `ruff`, the hooks, the PR gate, anything on NPU.
+
+## Re-verification of 2026-12-06
+
+`origin/main` is still `acaee214`, and the fork head is still `3f69526f`, whose parent is `acaee214` (ahead 1, behind
+0). Nothing was pushed and no PR was opened. This section covers the 2026-12-05 waves; the report is
+`reports/2026-12-06.md`.
+
+- **Third night on the same signature.** Run [47551551561](https://github.com/verl-project/verl/actions/runs/47551551561), job
+  [145772176966](https://github.com/verl-project/verl/actions/runs/47551551561/job/145772176966) (2026-12-05 18:05 UTC wave,
+  pod `10.0.1.246`, driver `26.0.rc3`). The trainer started at 18:06:16 (log:673), one step was configured (log:1669), the
+  training engines were built at 18:07:53 (log:1805), and the SGLang schedulers died at 18:08:48 (log:1981-2004). The
+  driver then got `ActorDiedError` for `SGLangHttpServer` at `async_sglang_server.py:922` (log:2086-2134); the training
+  step failed with exit code 1 at 18:08:54 (log:2179, 2204). Same frames: `scheduler.py:385` -> `:632` -> `:600` ->
+  `tp_worker.py:261` -> `:344` -> `model_runner.py:427` -> `:507` -> `:1082`, `TypeError: 'NoneType' object is not
+  subscriptable`, on all eight TP workers (two printed, log:1981 and 2016; six more, log:2146-2169).
+- **Same image:** `sglang 0.5.10`, `sgl_kernel_npu 2026.2.1`, `mindspeed 0.16.0`, `tensordict 0.10.0`, `torch 2.8.0`,
+  `torch_npu 2.8.0.post2`, `triton 3.5.0`, `triton_ascend 3.2.2` (log:330-365).
+- **The cause reads the same in this log.** The shim's ImportWarning is the server actor's first line (log:1825,
+  18:08:10) and MindSpeed's adaptor logs `start to patch features in megatron adaptor` half a second later (log:1896).
+- **The defect is still on `acaee214`.** `verl/workers/rollout/sglang/async_sglang_server.py` (blob `d2e5111b…`) builds
+  `ServerArgs(**args)` on line 442 and contains no reference to `init_npu_backend` or `hardware_backend`.
+- **The job still runs with the fused kernel on** (`use_fused_kernels: True`, `impl_backend: auto`, log:857 and 868), so
+  it reaches the LCE driver guard once the launch is fixed. That signature was not observed again tonight.
+- **Checks run tonight, none needing torch:** `py_compile` of the branch's two files at `3f69526f`, clean. **Not
+  repeated:** the pytest suites, `ruff`, `mypy`, the hooks and the PR gate. The 2026-12-05 results stand for this exact
+  commit.
+- **The import question, one more candidate excluded.** `verl/__init__.py` loads every installed entry point of the
+  `verl.plugins` group when `verl` is imported (lines 55-76), so a plugin installed only on the image would have been a
+  candidate. It is not the importer. In the trainer's main process (the lines without a pid tag) `verl` is imported
+  between 18:06:23 (log:674) and 18:06:26, when `main()` prints its first line (log:678), and none of that process's
+  157 log lines mentions `transfer_to_npu`. A plugin that imported `verl.workers.engine` would have imported the shim
+  there too, in every process alike. Within `verl/`, `mindspeed.megatron_adaptor` is imported only by
+  `verl/workers/engine/__init__.py:29` (and, in a module-level `try` block, `engine/mindspeed/transformer_impl.py:19`).
+  The importing statement is still not identified; the fix does not depend on it.
+- **Upstream unchanged:** [#8962](https://github.com/verl-project/verl/pull/8962) open, not a draft, `CONFLICTING`, head
+  `755bcd23`, last updated 2026-12-02. No open PR for `init_npu_backend`, `transfer_to_npu sglang` or `lce_asc`, and
+  no open issue or PR for `get_device_capability`. No PR from the branch.

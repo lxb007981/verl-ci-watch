@@ -1,5 +1,13 @@
 # Pending fix branch — ci-fix/ascend-veomni-pin-skip-frozen-ple
 
+> **STATUS 2026-12-06: unchanged; the job is healthy for the fifth night, and the script on `main` still lacks `pipefail`.**
+> - `origin/main` did not move since 2026-12-05, so the commit stays `3913e674` on `acaee214` (its parent; ahead 1,
+>   behind 0). Nothing was pushed, and no PR was opened.
+> - The job trained 15/15 on the 2026-12-05 waves:
+>   [145791717461](https://github.com/verl-project/verl/actions/runs/47557733303/job/145791717461).
+> - The stub-trainer table was repeated tonight: `main` turns a trainer exit of 1 into a script exit of 0, the branch
+>   into 1. Details under "Re-verification of 2026-12-06" at the end of this record.
+
 > **STATUS 2026-12-01: the regression is fixed on `main`; one one-line commit is left on this branch.**
 > - The VeOmni pin mismatch that crashed the job on Nov 26-29 was fixed upstream by #8888 (`90b3f11f`,
 >   merged 2026-11-30 04:53 UTC), which changed the same three pin lines. The job then trained 15/15:
@@ -160,3 +168,25 @@ still `3913e674`.
 - **The job, checked by hand again:** `Training Progress: 100%|██████████| 15/15 [17:25<00:00, 67.02s/it]`, no traceback,
   29 minutes end to end ([145293238308](https://github.com/verl-project/verl/actions/runs/47405043029/job/145293238308)).
   So the "about 40 minutes" in the follow-up above is an upper figure: tonight a healthy run took 29.
+
+## Re-verification of 2026-12-06
+
+`origin/main` is still `acaee214`, and the fork head is still `3913e674`, whose parent is `acaee214` (ahead 1, behind
+0). Nothing was pushed and no PR was opened. This section covers the 2026-12-05 waves; the report is
+`reports/2026-12-06.md`.
+
+- **The job, checked by hand: healthy for the fifth night.** `nightlyCI_grpo-qwen3-30b-veomni-fsdp_ascend`,
+  [145791717461](https://github.com/verl-project/verl/actions/runs/47557733303/job/145791717461), run
+  [47557733303](https://github.com/verl-project/verl/actions/runs/47557733303) (2026-12-05 19:07 UTC wave, pod
+  `10.0.2.100`, driver `25.5.1`, VeOmni `3336c403`, extra log:5061-5067): `Training Progress:
+  100%|██████████| 15/15 [22:35<00:00, 85.15s/it]` (extra log:12624), 19:07:53 to 19:48:09 UTC, 40 minutes end to end, no
+  traceback in the log.
+- **The script on `main` is unchanged.** Its blob on `acaee214` is `77376417…`, the one recorded for `45251090` and
+  `67507893`: `set -x` on line 1, the `tee` pipe on line 137, no `pipefail`.
+- **Exit status, checked again** (`work/scratch/stubtrainer.py`, written afresh tonight): each script's own first line
+  and own final pipeline, the trainer swapped for a stub that exits 0 or 1, the log directory pointed into the scratch
+  area. `main` (`set -x`): 1 -> 0, 0 -> 0. The branch (`set -xo pipefail`): 1 -> 1, 0 -> 0. The tee'd log is written in
+  all four cases. `bash -n` on the branch's script: clean.
+- **Not repeated:** the PR gate, anything on NPU. An open-PR search for `veomni` returns twelve PRs; none is from this
+  branch, and #8858 (its title names a VeOmni CI pin) is still among them, last updated 2026-11-26. Whether any of them
+  touches this script was not checked file by file tonight.
