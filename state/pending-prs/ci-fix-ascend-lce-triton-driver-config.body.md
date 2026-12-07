@@ -40,12 +40,14 @@ The job failed the same way again the next night, on `main` `45251090`:
 [143656591543](https://github.com/verl-project/verl/actions/runs/46935676387/job/143656591543), same frames and same
 error on eight ranks, training step exit code 1 at 2026-12-02 18:15:33 UTC.
 
-**On Dec 3 and Dec 4 the job failed earlier and did not reach this code.** After #8978 (`67507893`) the SGLang server
-dies at launch, because SGLang resolves its device as `cuda`
+**On Dec 3, Dec 4, Dec 5 and Dec 6 the job failed earlier and did not reach this code.** After #8978 (`67507893`) the
+SGLang server dies at launch, because SGLang resolves its device as `cuda`
 ([144480421543](https://github.com/verl-project/verl/actions/runs/47170006155/job/144480421543),
-[145254228217](https://github.com/verl-project/verl/actions/runs/47393911020/job/145254228217)). That has its own
+[145254228217](https://github.com/verl-project/verl/actions/runs/47393911020/job/145254228217),
+[145772176966](https://github.com/verl-project/verl/actions/runs/47551551561/job/145772176966),
+[146188068081](https://github.com/verl-project/verl/actions/runs/47682981966/job/146188068081)). That has its own
 fix, `ci-fix/sglang-npu-init-before-server-args`. Both are needed for the job to pass; they touch different files.
-This defect is still on `main` (`acaee214`): #8978 moved the file without changing it, and #9009 later changed the
+This defect is still on `main` (`727af8a7`): #8978 moved the file without changing it, and #9009 later changed the
 rest of the file but left this guard as it was. The guard is the only code in `verl/` that reads Triton's driver
 selection, and `requirements-npu.txt` still pins `triton-ascend==3.2.2`.
 
@@ -56,7 +58,7 @@ selection, and `requirements-npu.txt` still pins `triton-ascend==3.2.2`.
   [is:open DriverConfig](https://github.com/verl-project/verl/issues?q=is%3Aopen+DriverConfig),
   [is:open lce_asc](https://github.com/verl-project/verl/issues?q=is%3Aopen+lce_asc).
   None touches this guard. #8378 and #8864 edit the pre-split single-file `linear_cross_entropy.py`. Not a duplicate.
-  (Searched again on 2026-12-05 for the guard, for `DriverConfig` and for the `_active` error, with the same result.)
+  (Searched again on 2026-12-05 and on 2026-12-07 for the guard, for `DriverConfig` and for `lce_asc`, with the same result.)
 - [x] Format the PR title as `[{modules}] {type}: {description}` (This will be checked by the CI)
   - `[hardware, training_utils] fix: accept the triton-ascend 3.2 driver config in the Ascend LCE kernel`
   - No API change, so no `[BREAKING]`.
@@ -69,7 +71,11 @@ the upstream Triton sources. The CPU tests below check the guard's control flow 
 
 CPU-only, on commit `562baac9` (rebased onto `main` `acaee214` on 2026-12-05; earlier `69a61625` on `67507893`
 and `1db47abe` on `45251090`; Python 3.14, `torch 2.15.0+cpu`, `pytest 9.2.0`, no Triton installed), run from the
-repo root:
+repo root. On 2026-12-07 the branch was rebased onto `main` `727af8a7` as `024ed2ea`, with an identical patch. On that
+commit the pytest file was **not** repeated. The guard was run on its own, without torch, against the same six stand-in
+layouts (6 pass; with `main`'s file the triton-ascend 3.2 case fails with the `AttributeError` above), and the `ruff`,
+`mypy`, `py_compile`, license, structure, import-boundary, device-API and PR-title lines below were repeated, as was
+the PR-description check on this text.
 
 ```bash
 python -m pytest -q -p no:cacheprovider \
@@ -115,6 +121,12 @@ If the job fails further along with this change, the alternatives are to make th
 to run the SGLang nightly jobs with `actor_rollout_ref.model.use_fused_kernels=False` until their image moves to
 the newer Triton, or to move them to the CANN 9.1.0 image. I did not prepare any of those: each would be a guess
 without a run to read.
+
+**The image is about to change.** On 2026-12-07 #8955 moved the CANN 9.1.0 SGLang image onto the `latest-sglang-a3-ubuntu`
+tag on Quay. From the next nightly that pulls it, this job runs on another stack (sglang `v0.5.20`,
+`torch_npu 2.10.0.post6`), and this `AttributeError` may not occur there. I did not read which Triton that image
+installs, and nothing here was run on it. The guard this PR fixes is still wrong for the `triton-ascend==3.2.2` that
+`requirements-npu.txt` pins.
 
 ### API and Usage Example
 

@@ -20,8 +20,9 @@ Job [144480421543](https://github.com/verl-project/verl/actions/runs/47170006155
 `triton 3.5.0`, `triton_ascend 3.2.2`, MindSpeed 0.16.0). The night before, on `main` `45251090` and the same image,
 the server came up: [143656591543](https://github.com/verl-project/verl/actions/runs/46935676387/job/143656591543).
 It failed the same way the next night on `main` `acaee214`:
-[145254228217](https://github.com/verl-project/verl/actions/runs/47393911020/job/145254228217), and again on 2026-12-05
-on the same commit: [145772176966](https://github.com/verl-project/verl/actions/runs/47551551561/job/145772176966).
+[145254228217](https://github.com/verl-project/verl/actions/runs/47393911020/job/145254228217), again on 2026-12-05 on
+the same commit: [145772176966](https://github.com/verl-project/verl/actions/runs/47551551561/job/145772176966), and again
+on 2026-12-06, the fourth night: [146188068081](https://github.com/verl-project/verl/actions/runs/47682981966/job/146188068081).
 
 **Cause.** Line 1082 is inside `if self.device == "cuda":`. verl leaves `device` unset, and SGLang infers it with
 `get_device()`, which answers `"cuda"` whenever `torch.cuda.is_available()` is true. On Ascend that is true only
@@ -48,10 +49,10 @@ The change calls SGLang's `init_npu_backend()` in `SGLangHttpServer.launch_serve
   [is:open init_npu_backend](https://github.com/verl-project/verl/issues?q=is%3Aopen+init_npu_backend),
   [is:open transfer_to_npu sglang](https://github.com/verl-project/verl/issues?q=is%3Aopen+transfer_to_npu+sglang),
   [is:open get_device_capability](https://github.com/verl-project/verl/issues?q=is%3Aopen+get_device_capability).
-  None addresses this. Not a duplicate. (Searched again on 2026-12-05 and 2026-12-06, with the same result.)
-- Related but different: [#8962](https://github.com/verl-project/verl/pull/8962) (open, reported conflicting with
-  `main`) edits the same `launch_server` to default the attention backend on NPU. It does not touch `device`, so it
-  neither fixes nor duplicates this change; expect to resolve a conflict against it.
+  None addresses this. Not a duplicate. (Searched again on 2026-12-05, 2026-12-06 and 2026-12-07, with the same result.)
+- Related but different: [#8962](https://github.com/verl-project/verl/pull/8962) (open; on 2026-12-07 GitHub reports it
+  mergeable with `main`) edits the same `launch_server` to default the attention backend on NPU, in another hunk
+  (lines 302-307 against 442-452 here). It does not touch `device`, so it neither fixes nor duplicates this change.
 - [x] Format the PR title as `[{modules}] {type}: {description}` (This will be checked by the CI)
   - `[rollout, sglang] fix: run SGLang's NPU backend init before building ServerArgs`
   - No API change, so no `[BREAKING]`.
@@ -61,8 +62,9 @@ The change calls SGLang's `init_npu_backend()` in `SGLangHttpServer.launch_serve
 **Nothing was run on NPU, and this fix is not validated on NPU.** It was derived from the job logs above and from the
 SGLang, torch_npu and MindSpeed sources at the versions the image reports.
 
-CPU-only, on commit `3f69526f` (rebased onto `main` `acaee214` on 2026-12-05; first prepared as `0b520f7f` on
-`67507893` on 2026-12-04; Python 3.14, `pytest 9.2.0`, no SGLang, no torch_npu, no device):
+CPU-only, on commit `75242ac8` (rebased onto `main` `727af8a7` on 2026-12-07; before that `3f69526f` on `acaee214`
+and `0b520f7f` on `67507893`, with the same patch; Python 3.14, `pytest 9.2.0`, no SGLang, no torch_npu, no device).
+Every line below was run on `75242ac8`:
 
 ```bash
 python -m pytest -q -p no:cacheprovider tests/workers/rollout/test_sglang_npu_server_launch_on_cpu.py
@@ -73,7 +75,7 @@ python -m pytest -q -p no:cacheprovider tests/workers/rollout/test_sglang_npu_se
 ```
 
 The new file extracts `launch_server` from the source and runs it against stand-ins, the way the neighbouring PD
-contract tests do. Against unmodified `main` (`acaee214`), with only the source file swapped back, the first test
+contract tests do. Against unmodified `main` (`727af8a7`), with only the source file swapped back, the first test
 fails (`['ServerArgs'] == ['init_npu_backend', 'ServerArgs']`): `1 failed, 1 passed`.
 
 ```bash
@@ -97,6 +99,14 @@ these two files mypy only checks that they parse.
 `.github/workflows/nightly_ascend.yml`. It should get past the server launch. It will then reach the reference
 model's first `compute_log_prob`, where it fails on `AttributeError: 'DriverConfig' object has no attribute
 '_active'` unless the Ascend LCE driver-guard fix lands too. Both are needed for the job to pass.
+
+**The image is about to change, and none of this was run on the new one.** On 2026-12-07 #8955 moved the CANN 9.1.0
+SGLang image onto the `latest-sglang-a3-ubuntu` tag on Quay; the mirror the nightly pulls from had not followed at
+04:04 UTC. That image has sglang `v0.5.20` and `torch_npu 2.10.0.post6`. Read from the sources, not executed: in
+sglang `v0.5.20`, `init_npu_backend` is at the same path and does the same re-mock, so the call added here stays valid;
+in torch_npu's torch 2.10.0 line, `get_device_capability` still returns `None` unless `TORCH_NPU_DEVICE_CAPABILITY`
+is set; and `v0.5.20`'s `model_runner.py` no longer calls it, so whether a server actor left on the shim still takes
+the CUDA path there was not traced. The next log of the job decides it.
 
 **Not established.**
 

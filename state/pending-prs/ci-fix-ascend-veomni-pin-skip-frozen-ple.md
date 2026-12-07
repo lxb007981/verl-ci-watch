@@ -1,5 +1,15 @@
 # Pending fix branch — ci-fix/ascend-veomni-pin-skip-frozen-ple
 
+> **STATUS 2026-12-07: rebased and force-pushed with lease; the job is healthy for the sixth night, and the script on `main` still lacks `pipefail`.**
+> - Commit `45d92c7c` on `main` `727af8a7` (was `3913e674` on `acaee214`), identical patch (`git range-diff` `=`). The two
+>   commits that landed in between (#8955, #9029) do not touch the script. No PR was opened.
+> - The job trained 15/15 on the 2026-12-06 waves:
+>   [146208529252](https://github.com/verl-project/verl/actions/runs/47689512231/job/146208529252).
+> - The stub-trainer table was repeated tonight: `main` turns a trainer exit of 1 into a script exit of 0, the branch into
+>   1. The open-PR check was done on file lists this time: none of the 73 open PRs that match `pipefail`, `veomni`,
+>   `nightly_ci_ascend` or `special_npu` touches the script.
+>   Details under "Re-verification of 2026-12-07" at the end of this record.
+
 > **STATUS 2026-12-06: unchanged; the job is healthy for the fifth night, and the script on `main` still lacks `pipefail`.**
 > - `origin/main` did not move since 2026-12-05, so the commit stays `3913e674` on `acaee214` (its parent; ahead 1,
 >   behind 0). Nothing was pushed, and no PR was opened.
@@ -18,7 +28,7 @@
 >   one-line change. Keep it, fold it into a broader change to the nightly scripts, or drop it — the
 >   reviewer's call. The same gap is why this job could pass green for four nights while crashing.
 
-- **Branch:** `ci-fix/ascend-veomni-pin-skip-frozen-ple` (one commit, `3913e674`, on `origin/main` `acaee214`)
+- **Branch:** `ci-fix/ascend-veomni-pin-skip-frozen-ple` (one commit, `45d92c7c`, on `origin/main` `727af8a7`)
 - **Fork branch URL:** https://github.com/lxb007981/verl/tree/ci-fix/ascend-veomni-pin-skip-frozen-ple
 - **Compare link:** https://github.com/verl-project/verl/compare/main...lxb007981:ci-fix/ascend-veomni-pin-skip-frozen-ple
 - **PR body to reuse:** `state/pending-prs/ci-fix-ascend-veomni-pin-skip-frozen-ple.body.md` (no PR opened; rewritten on 2026-12-01, rebases noted 2026-12-03, 2026-12-04 and 2026-12-05)
@@ -113,8 +123,8 @@ in the log; it ends with the step 15 metrics.
 
 1. ~~Align the VeOmni pin in the three Ascend workflows with `pyproject.toml`~~ — **upstream via #8888**; dropped
    from this branch on rebase.
-2. `3913e674` (`a6bee370` before the 2026-12-05 rebase, `9cc638fa` before 2026-12-04, `7a2804d4` before
-   2026-12-03) — `[ci] fix: propagate the trainer exit status in the
+2. `45d92c7c` (`3913e674` before the 2026-12-07 rebase, `a6bee370` before 2026-12-05, `9cc638fa` before
+   2026-12-04, `7a2804d4` before 2026-12-03) — `[ci] fix: propagate the trainer exit status in the
    VeOmni Ascend nightly script`. `set -x` to
    `set -xo pipefail` in `run_grpo_qwen3_30b_veomni_fsdp.sh`. One line.
 
@@ -190,3 +200,35 @@ still `3913e674`.
 - **Not repeated:** the PR gate, anything on NPU. An open-PR search for `veomni` returns twelve PRs; none is from this
   branch, and #8858 (its title names a VeOmni CI pin) is still among them, last updated 2026-11-26. Whether any of them
   touches this script was not checked file by file tonight.
+  (Settled on 2026-12-07, see the next section.)
+
+## Re-verification of 2026-12-07
+
+`origin/main` moved from `acaee214` to `727af8a7` after the waves (#8955 and #9029, both on Dec 7; nine files, all
+workflows, Dockerfiles and one doc). The fork head was `3913e674` and is now `45d92c7c`, pushed with
+`--force-with-lease`; `git range-diff` reports the commit `=`. Nothing else was pushed and no PR was opened. This section
+covers the 2026-12-06 waves; the report is `reports/2026-12-07.md`.
+
+- **The job, checked by hand: healthy for the sixth night.** `nightlyCI_grpo-qwen3-30b-veomni-fsdp_ascend`,
+  [146208529252](https://github.com/verl-project/verl/actions/runs/47689512231/job/146208529252), run
+  [47689512231](https://github.com/verl-project/verl/actions/runs/47689512231) (2026-12-06 19:07 UTC wave, pod
+  `10.0.0.196`, driver `25.5.1`, VeOmni `3336c403`, extra log:5061): `Training Progress:
+  100%|██████████| 15/15 [22:26<00:00, 85.60s/it]` (extra log:12354), 19:08:23 to 19:47:29 UTC, 39 minutes end to end, no
+  traceback and no `##[error]` in the log.
+- **The script on `main` is unchanged.** Its blob on `727af8a7` is `77376417…`: `set -x` on line 1, the `tee` pipe on
+  line 137, no `pipefail`. The branch's blob is `f8deaed4…`.
+- **Exit status, checked again** (`work/scratch/stubtrainer.py`, written afresh tonight). Shorter than the earlier
+  repeats: only each script's own first line and its own trainer pipeline (lines 129-137), with `python3` replaced by a
+  shell function that returns 0 or 1 and the log directory pointed into the scratch area. `main`: 1 -> 0, 0 -> 0. The
+  branch: 1 -> 1, 0 -> 0. The tee'd log is written in all four cases. `bash -n` on the branch's script: clean.
+- **verl's own PR gate, run locally** (the work clone at `727af8a7`, the scripts given the prepared title and body
+  through the environment variables and an event file they read): `check_pr_title.py` accepts `[ci] fix: ...`;
+  `check_pr_description.py` accepts the body.
+- **Duplicate-work checks, on file lists this time.** The open-PR searches for `pipefail` (30 PRs), `veomni` (39),
+  `nightly_ci_ascend` (5) and `special_npu` (5) give 73 different PRs. One GraphQL query read the files of all 73
+  (each list under the 100-file cap): none changes `run_grpo_qwen3_30b_veomni_fsdp.sh`. Four change other scripts in
+  the same directory (#8057, #8068, #9028, #9077), and three of the `pipefail` hits edit nightly workflow files
+  instead (#8667 `nightly_ascend_multinode.yml`; #8670 and #8732 `nightly_ascend.yml`), which is the HCCL diagnostics
+  wrapper. No open PR mentions the script name. No PR exists from the branch. This settles the question the
+  2026-12-06 section left open.
+- **Not repeated:** anything on NPU.

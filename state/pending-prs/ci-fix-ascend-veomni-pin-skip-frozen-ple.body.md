@@ -28,11 +28,12 @@ mismatch left by #8825 (`export_weights() got an unexpected keyword argument 'sk
 `3336c403`, the revision `pyproject.toml` and `uv.lock` already carried. The first nightly on that commit
 trained 15 of 15 steps: [142106710200](https://github.com/verl-project/verl/actions/runs/46491986693/job/142106710200).
 
-**Why this is not a duplicate.** No open PR touches this script. A search for `pipefail` in open PRs returns
-the three HCCL-diagnostics drafts #8670, #8667 and #8732 and an unrelated vLLM FP8 PR (#5153); their file
-lists do not include `tests/special_npu/nightly_ci_ascend/`. No open PR mentions the script name, and no open
-PR mentions `nightly_ascend` at all. The two name searches were repeated on 2026-12-03 and on 2026-12-05 with the
-same result.
+**Why this is not a duplicate.** No open PR touches this script. On 2026-12-07 I read the file list of every open PR
+that matches `pipefail`, `veomni`, `nightly_ci_ascend` or `special_npu` in GitHub's search: 73 PRs. None changes
+`run_grpo_qwen3_30b_veomni_fsdp.sh`. Four change other scripts in the same directory (#8057, #8068, #9028, #9077).
+Three of the `pipefail` hits are the HCCL-diagnostics drafts #8670, #8667 and #8732; they edit the nightly workflow
+files, to wire in a diagnostics wrapper. No open PR mentions the script name. The name search was repeated on
+2026-12-03, 2026-12-05 and 2026-12-07 with the same result.
 
 **Please judge this against the contribution policy first.** verl's agent instructions ask contributors not to
 open one-off PRs for tiny edits. As a standalone change this is a one-line PR. The case for it is that the
@@ -53,11 +54,14 @@ call; the branch was kept so the option stays open.
 
 Commands run locally on 2026-12-01, on this branch as it stood then (`7a2804d4`, based on `main` `ad1bc168`),
 without torch. The branch was rebased onto `main` `45251090` on 2026-12-03 (`9cc638fa`), onto `main`
-`67507893` on 2026-12-04 (`a6bee370`) and onto `main` `acaee214` on 2026-12-05, where it is now commit
-`3913e674`. Each `git range-diff` reports the commit `=` (identical patch), and the script file is byte-identical
-on all four bases. `bash -n` was repeated on each rebased commit and is clean. The stub run below was repeated on
-2026-12-05 on unmodified `main` (`acaee214`) and on `3913e674`, with the same result. In that repeat `DEVICE=npu`
-was set in the environment, so the script's `npu` branch ran; the first run took the `gpu` branch.
+`67507893` on 2026-12-04 (`a6bee370`), onto `main` `acaee214` on 2026-12-05 (`3913e674`) and onto `main`
+`727af8a7` on 2026-12-07, where it is now commit `45d92c7c`. Each `git range-diff` reports the commit `=` (identical
+patch), and the script file is byte-identical on all five bases. `bash -n` was repeated on each rebased commit and is
+clean. The stub run below was repeated on 2026-12-05 on unmodified `main` (`acaee214`) and on `3913e674`, with the
+same result. In that repeat `DEVICE=npu` was set in the environment, so the script's `npu` branch ran; the first run
+took the `gpu` branch. On 2026-12-07 it was repeated once more in a shorter form: only the script's first line and its
+trainer pipeline (lines 129-137), with `python3` replaced by a shell function that returns the chosen status. `main`
+(`727af8a7`): trainer 1 -> script 0, trainer 0 -> 0. This branch (`45d92c7c`): 1 -> 1, 0 -> 0.
 
 - `bash -n tests/special_npu/nightly_ci_ascend/run_grpo_qwen3_30b_veomni_fsdp.sh`: clean.
 - The script, copied with only its `LOG_DIR` line redirected to a temp directory and `python3` replaced by a
@@ -94,7 +98,10 @@ stay green and reach `Training Progress: 100%|██████████| 15
 ([142914741982](https://github.com/verl-project/verl/actions/runs/46723429204/job/142914741982), 15/15 in 23:56),
 on Dec 3 ([144524074113](https://github.com/verl-project/verl/actions/runs/47182154587/job/144524074113), 15/15 in
 21:46) and on Dec 4, on `main` `acaee214`
-([145293238308](https://github.com/verl-project/verl/actions/runs/47405043029/job/145293238308), 15/15 in 17:25).
+([145293238308](https://github.com/verl-project/verl/actions/runs/47405043029/job/145293238308), 15/15 in 17:25),
+on Dec 5 ([145791717461](https://github.com/verl-project/verl/actions/runs/47557733303/job/145791717461), 15/15 in
+22:35) and on Dec 6 ([146208529252](https://github.com/verl-project/verl/actions/runs/47689512231/job/146208529252),
+15/15 in 22:26).
 
 AI assistance: this branch was prepared by an automated agent (Claude) from nightly CI logs. No human has
 reviewed or run it yet.

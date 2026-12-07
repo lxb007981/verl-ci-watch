@@ -1,5 +1,18 @@
 # Pending fix branch — ci-fix/sglang-npu-init-before-server-args
 
+> **STATUS 2026-12-07: rebased and force-pushed with lease; still failing on `main`, fourth night. The job's image is about to change.**
+> - Commit `75242ac8` on `main` `727af8a7` (was `3f69526f` on `acaee214`), identical patch (`git range-diff` `=`). Two commits
+>   landed in between, #8955 and #9029; both touch workflows and Dockerfiles only, nothing under `verl/`, `tests/` or
+>   `requirements*`. No PR was opened.
+> - The 2026-12-06 waves fail the same way, four minutes in:
+>   [146188068081](https://github.com/verl-project/verl/actions/runs/47682981966/job/146188068081).
+> - CPU tests re-run on `75242ac8`: 2 passed (198 with the neighbouring PD contract files); with `main`'s source file,
+>   1 failed, 1 passed. Also re-run: `ruff`, `mypy`, the sanity hooks and verl's own PR gate (both scripts accept).
+> - **New, and not run:** #8955 moved the CANN 9.1.0 SGLang image onto the `latest-sglang-a3-ubuntu` tag on Quay at
+>   02:43 UTC on Dec 7. The mirror the nightly pulls from still served the 2026-09-28 image at 04:04 UTC. On the new image
+>   SGLang is v0.5.20: `init_npu_backend` exists at the same path and does the same re-mock (read tonight from the tag).
+>   Whether the launch fails there too is not known; see the last section.
+
 > **STATUS 2026-12-06: unchanged; still failing on `main` `acaee214`, third night.**
 > - `origin/main` did not move since 2026-12-05, so the commit stays `3f69526f` on `acaee214` (its parent; ahead 1,
 >   behind 0). Nothing was pushed, and no PR was opened.
@@ -18,13 +31,13 @@
 > - CPU tests re-run on `3f69526f`: 2 passed (198 with the neighbouring PD contract files); with `main`'s source file,
 >   1 failed, 1 passed.
 
-- **Branch:** `ci-fix/sglang-npu-init-before-server-args` (one commit, `3f69526f`, on `origin/main` `acaee214`)
+- **Branch:** `ci-fix/sglang-npu-init-before-server-args` (one commit, `75242ac8`, on `origin/main` `727af8a7`)
 - **Fork branch URL:** https://github.com/lxb007981/verl/tree/ci-fix/sglang-npu-init-before-server-args
 - **Compare link:** https://github.com/verl-project/verl/compare/main...lxb007981:ci-fix/sglang-npu-init-before-server-args
 - **PR body to reuse:** `state/pending-prs/ci-fix-sglang-npu-init-before-server-args.body.md` (no PR opened)
 - **PR title:** `[rollout, sglang] fix: run SGLang's NPU backend init before building ServerArgs`
 - **Prepared:** 2026-12-04 (commit `0b520f7f` on `67507893`, covering the 2026-12-03 waves); **rebased 2026-12-05** onto
-  `acaee214` (`3f69526f`)
+  `acaee214` (`3f69526f`); **rebased 2026-12-07** onto `727af8a7` (`75242ac8`)
 - **Not run on NPU.** Validation is log analysis plus the CPU checks listed below.
 
 ## Target job / run
@@ -364,3 +377,77 @@ section of `reports/2026-12-05.md`.
 - **Upstream unchanged:** [#8962](https://github.com/verl-project/verl/pull/8962) open, not a draft, `CONFLICTING`, head
   `755bcd23`, last updated 2026-12-02. No open PR for `init_npu_backend`, `transfer_to_npu sglang` or `lce_asc`, and
   no open issue or PR for `get_device_capability`. No PR from the branch.
+
+## Re-verification of 2026-12-07
+
+`origin/main` moved from `acaee214` to `727af8a7` after the waves: #8955 (`de8f154d`, 02:10 UTC on Dec 7) and #9029
+(`727af8a7`, 03:40 UTC). Nine files changed, all workflows, Dockerfiles and one doc. The fork head was `3f69526f` and is
+now `75242ac8`, pushed with `--force-with-lease`. This section covers the 2026-12-06 waves; the report is
+`reports/2026-12-07.md`.
+
+- **Fourth night on the same signature.** Run [47682981966](https://github.com/verl-project/verl/actions/runs/47682981966), job
+  [146188068081](https://github.com/verl-project/verl/actions/runs/47682981966/job/146188068081) (2026-12-06 18:05 UTC wave,
+  pod `10.0.4.11`, driver `25.5.1`, CANN toolkit 8.5.0). The trainer started at 18:06:19 (log:674); one step was configured
+  (log:1592); the training engines were built at 18:08:27 (log:1814); the SGLang schedulers died at 18:09:29
+  (log:2013-2036), one line after `torch.npu.get_device_capability isn't implemented!` (log:2009-2012). The driver then got
+  `ActorDiedError` for `SGLangHttpServer` at `async_sglang_server.py:922` (log:2123-2171); the training step failed with exit
+  code 1 at 18:09:38 (log:2215, 2240). Same frames: `scheduler.py:385` -> `:632` -> `:600` -> `tp_worker.py:261` -> `:344` ->
+  `model_runner.py:427` -> `:507` -> `:1082`, `TypeError: 'NoneType' object is not subscriptable`, on all eight TP workers
+  (two printed, log:2013 and 2038; six more, log:2182-2205).
+- **Same image:** `sglang 0.5.10` (log:331), `sgl_kernel_npu 2026.2.1` (log:330), `mindspeed 0.16.0` (log:216), `tensordict
+  0.10.0` (log:348), `torch 2.8.0` / `torch_npu 2.8.0.post2` (log:353, 355), `triton 3.5.0` / `triton_ascend 3.2.2`
+  (log:364-365), `verl 0.10.0.dev0` baked in (log:373).
+- **The cause reads the same.** The shim's ImportWarning is the server actor pid 23163's first line (log:1886, 18:08:45), and
+  MindSpeed's adaptor logs `start to patch features in megatron adaptor` under the `SGLangHttpServer` pids at 18:08:45,567
+  (log:2082) and 18:08:46,710 (log:2087).
+- **The defect is still on `727af8a7`.** `async_sglang_server.py` builds `ServerArgs(**args)` on line 442 and has no
+  `init_npu_backend` or `hardware_backend` (`git grep` on `origin/main`). `is_npu_available` is still defined at
+  `verl/utils/distributed/device.py:62`.
+- **The job still runs with the fused kernel on** (`use_fused_kernels: True`, `impl_backend: auto`, log:858 and 869). The LCE
+  signature was not observed again, for a fourth night.
+- **Checks run tonight on `75242ac8`**, CPU only, in a venv under `work/scratch/` (Python 3.14.4, `pytest 9.2.0`; no torch,
+  SGLang or torch_npu), from the repo root. `test_sglang_npu_server_launch_on_cpu.py`: **2 passed**. With
+  `test_pd_contracts_on_cpu.py` and `test_multi_pd_contracts_on_cpu.py`: **198 passed**. With `main`'s
+  `async_sglang_server.py` placed over the branch's: **1 failed, 1 passed**
+  (`['ServerArgs'] == ['init_npu_backend', 'ServerArgs']`). `py_compile` of both files: clean.
+  `check_import_boundaries.py --directory ./verl`: passed across 319 files. `validate_structure.py`: good.
+  `ruff 0.12.2` check: all checks passed; `ruff format --check`: 2 files already formatted. `mypy 1.17.0`:
+  `Success: no issues found in 2 source files` (weak evidence, as noted above). `check_license.py --directories
+  tests/workers/rollout`: exit 0, no assertion. `check_device_api_usage.py --directory ./verl`: exit 0, no failure; the
+  touched module is on the whitelist and is skipped.
+- **verl's own PR gate, run locally** (the work clone at `727af8a7`; the two scripts given the prepared title and body
+  through the environment variables and an event file they read): `check_pr_title.py` and `check_pr_description.py`
+  both accept. This time it is the gate itself, not the re-implementation of 2026-12-06.
+- **Not run:** the full pre-commit suite, the `cpu_unit_tests` workflow, anything on NPU.
+- **#8962 moved.** Its head is now `e398d7dd` (a merge of `main`, committed 02:37 UTC on Dec 7) and GitHub reports it
+  `MERGEABLE`, no longer conflicting. Its diff is still three added lines in `launch_server`, at lines 302-307 (the attention
+  backend default). It does not touch `device`. This branch's hunk is at lines 442-452; the two do not overlap.
+- **Upstream searches, repeated:** no open PR or issue for `init_npu_backend`, `transfer_to_npu` or `get_device_capability`.
+  No PR from the branch.
+
+**The job's image is about to change. None of this was run.**
+
+- #8955 ("restore standard latest tags for CANN 9.1.0 images") makes `docker-build-ascend-sglang-a3.yml` push its CANN 9.1.0
+  image as `latest-sglang-a3-ubuntu` (line 211 on `727af8a7`; before it was `latest-sglang-cann9.1.0-a3-ubuntu`). That is the
+  tag the three sglang nightly jobs pull (`nightly_ascend.yml` lines 290, 530, 572), from the SWR mirror.
+- Its push run [47733800573](https://github.com/verl-project/verl/actions/runs/47733800573) finished the job
+  `merge-cann9.1.0` at 02:43:19 UTC. On Quay the tag now points to `sha256:88e253cd…`, last modified 02:43:14 UTC, with
+  children created at 02:31 and 02:34 UTC and `ASCEND_TOOLKIT_HOME=/usr/local/Ascend/cann-9.1.0`. It had pointed to
+  `sha256:e72a7c12…` since 2026-09-28.
+- The mirror still served the old image at 03:50 and at 04:04 UTC: `sha256:a0b27bc5…`, children created 2026-09-28,
+  `cann-8.5.0`. The waves of Dec 6 therefore ran on the old image; whether those of Dec 7 do depends on when the mirror
+  follows. It does follow Quay: for `latest-vllm-a3-ubuntu` its digest equals Quay's.
+- What the new image holds, read from `Dockerfile.ascend.sglang_9.1.0_a3`: a Python 3.12 base, sglang `v0.5.20` from source,
+  `torch-npu 2.10.0.post6` on arm64, Megatron-LM `core_v0.18.0`, Megatron-Bridge `v0.5.0`. No verl job has run
+  Megatron+SGLang on it: the two PR-level jobs of `e2e_ppo_trainer_megatron_sglang_ascend.yml` are still
+  `if: ${{ false }}`.
+- **For this fix on the new image, by source.** `init_npu_backend` exists at
+  `python/sglang/srt/hardware_backend/npu/utils.py:198` of sglang `v0.5.20`, wrapped in `_call_once`; it imports the shim and
+  re-mocks `torch.cuda.is_available` to `False` (lines 197-221), so the call this branch adds stays valid. In torch_npu's
+  torch 2.10.0 line (`Ascend/pytorch` tag `v26.2.0-pytorch2.10.0`; I did not map the tag to the image's `post6`)
+  `get_device_capability` is still patched onto `torch.cuda` (`transfer_to_npu.py:43`) and returns `None` unless
+  `TORCH_NPU_DEVICE_CAPABILITY` is set (`npu/__init__.py:564-599`). sglang `v0.5.20` no longer calls
+  `get_device_capability` in `model_runner.py`; it takes its device from `get_device().device` at init
+  (`model_runner.py:352`) and moved `ServerArgs`' device field into `sglang.srt.arg_groups.fields.device`. I did not trace
+  whether a server actor left on the shim still ends up with `device == "cuda"` there.
+- **The next log of this job decides it.** If it fails on a different signature, that is a new entry, not this one.

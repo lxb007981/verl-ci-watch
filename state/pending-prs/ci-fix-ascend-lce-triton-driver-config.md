@@ -1,5 +1,19 @@
 # Pending fix branch — ci-fix/ascend-lce-triton-driver-config
 
+> **STATUS 2026-12-07: rebased and force-pushed with lease; the defect is still on `main`, still not observed (fourth night).**
+> - Commit `024ed2ea` on `main` `727af8a7` (was `562baac9` on `acaee214`), identical patch (`git range-diff` `=`). Two
+>   commits landed in between, #8955 and #9029; neither touches this file or anything under `verl/` or `tests/`. No PR
+>   was opened.
+> - The job again failed earlier, at the SGLang launch:
+>   [146188068081](https://github.com/verl-project/verl/actions/runs/47682981966/job/146188068081). It still runs with
+>   the fused kernel on, so it will reach this guard once that launch is fixed.
+> - Re-run tonight on `024ed2ea`: the guard against the test's stand-in layouts (branch 6 of 6, `main` 5 of 6 with the
+>   CI's `AttributeError`); `ruff` check and format, `mypy`, `py_compile`, the import-boundary, structure, license and
+>   device-API hooks. The pytest file was not repeated (it needs torch).
+> - **The stack this defect needs is about to leave the nightly image.** #8955 moved the CANN 9.1.0 SGLang image onto the
+>   `latest-sglang-a3-ubuntu` tag on Quay (02:43 UTC, Dec 7); the mirror the nightly pulls from still served the old image at
+>   04:04 UTC. Details in the last section.
+
 > **STATUS 2026-12-06: unchanged; the defect is still on `main`, still not observed (third night).**
 > - `origin/main` did not move since 2026-12-05, so the commit stays `562baac9` on `acaee214` (its parent; ahead 1,
 >   behind 0). Nothing was pushed, and no PR was opened.
@@ -31,13 +45,13 @@
 >   `ci-fix/sglang-npu-init-before-server-args`. Both branches are needed for the job to go green; they touch
 >   different files. This one was not observed tonight: the "second night" evidence below is from Dec 2.
 
-- **Branch:** `ci-fix/ascend-lce-triton-driver-config` (one commit, `562baac9`, on `origin/main` `acaee214`)
+- **Branch:** `ci-fix/ascend-lce-triton-driver-config` (one commit, `024ed2ea`, on `origin/main` `727af8a7`)
 - **Fork branch URL:** https://github.com/lxb007981/verl/tree/ci-fix/ascend-lce-triton-driver-config
 - **Compare link:** https://github.com/verl-project/verl/compare/main...lxb007981:ci-fix/ascend-lce-triton-driver-config
 - **PR body to reuse:** `state/pending-prs/ci-fix-ascend-lce-triton-driver-config.body.md` (no PR opened; rewritten on 2026-12-04 for the new paths)
 - **PR title:** `[hardware, training_utils] fix: accept the triton-ascend 3.2 driver config in the Ascend LCE kernel`
 - **Prepared:** 2026-12-03 (commit `1db47abe` on `45251090`); **rebased 2026-12-04** onto `67507893` (`69a61625`);
-  **rebased 2026-12-05** onto `acaee214` (`562baac9`)
+  **rebased 2026-12-05** onto `acaee214` (`562baac9`); **rebased 2026-12-07** onto `727af8a7` (`024ed2ea`)
 - **Not run on NPU.** Validation is log analysis plus the CPU checks listed below.
 
 ## Target job / run
@@ -297,3 +311,44 @@ still `562baac9`, and `origin/main` is still `acaee214`. Its part of the report 
   (log:353-365 of the job's log).
 - **Not repeated:** the pytest file (it needs torch), `ruff`, `mypy`, the hooks, the PR gate, anything on NPU. The
   2026-12-05 results stand for this exact commit. No open PR mentions `lce_asc`.
+
+## Re-verification of 2026-12-07
+
+`origin/main` moved from `acaee214` to `727af8a7` after the waves (#8955 and #9029, both on Dec 7; nine files, all
+workflows, Dockerfiles and one doc). The fork head was `562baac9` and is now `024ed2ea`, pushed with
+`--force-with-lease`; `git range-diff` reports the commit `=`. This section covers the 2026-12-06 waves; the report is
+`reports/2026-12-07.md`.
+
+- **Not observed for the fourth night.** The job failed earlier again, at the SGLang launch:
+  [146188068081](https://github.com/verl-project/verl/actions/runs/47682981966/job/146188068081), run
+  [47682981966](https://github.com/verl-project/verl/actions/runs/47682981966). No counter of this signature was moved.
+- **The defect is still on `727af8a7`.** `lce_asc.py` (blob `d0d12936…`, unchanged since `acaee214`) reads
+  `_triton_driver._active` on line 115, outside the `try` block. Nothing under `verl/` changed between `acaee214` and
+  `727af8a7`, so the earlier finding stands that the guard is the only code there that reads Triton's driver selection.
+  `requirements-npu.txt` is unchanged too and still pins `triton-ascend==3.2.2`.
+- **The job still reaches for this code path.** Its resolved config has `use_fused_kernels: True` and
+  `impl_backend: auto` (log:858 and 869), and the training engines were built at 18:08:27 (log:1814).
+- **The guard, executed again without torch** (`work/scratch/lceguard.py`, written afresh tonight; not the pytest
+  file): `_ensure_ascend_triton_driver` was cut out with `ast` of the branch's file and of `main`'s, and run against the
+  stand-in layouts of the branch's own test. `main` (`727af8a7`): the triton-ascend 3.2 layout raises
+  `AttributeError: 'LegacyDriverConfig' object has no attribute '_active'`, the other five pass. The branch
+  (`024ed2ea`): all six pass.
+- **Also run tonight on `024ed2ea`**: `py_compile` of both files, clean. `ruff 0.12.2` check: all checks passed;
+  `ruff format --check`: 2 files already formatted. `mypy 1.17.0`: `Success: no issues found in 2 source files` (weak
+  evidence, as noted above). `check_import_boundaries.py --directory ./verl`: passed across 319 files.
+  `check_license.py --directories tests/utils/kernel/linear_cross_entropy`: exit 0, no assertion.
+  `check_device_api_usage.py --directory ./verl`: exit 0, no failure; the touched file is on the whitelist and is skipped.
+- **Image unchanged for these waves:** the job's log reports `triton 3.5.0`, `triton_ascend 3.2.2` (log:364-365),
+  `torch_npu 2.8.0.post2` (log:355), CANN toolkit 8.5.0.
+- **Not repeated:** the pytest file (it needs torch), anything on NPU. No open PR or issue mentions `lce_asc` or
+  `DriverConfig` (searched again tonight). No PR from the branch.
+- **verl's own PR gate, run locally** (the work clone at `727af8a7`; the two scripts given the prepared title and the
+  edited body through the environment variables and an event file they read): both accept. This time it is the gate
+  itself, not the re-implementation of 2026-12-06.
+
+**What is about to change under this branch.** #8955 puts the CANN 9.1.0 SGLang image on the `latest-sglang-a3-ubuntu`
+tag. On Quay it has been there since 02:43 UTC on Dec 7; the mirror the nightly pulls from still served the 2026-09-28
+image at 04:04 UTC. The new image has another stack (its Dockerfile builds sglang `v0.5.20` with
+`torch-npu 2.10.0.post6`; which Triton it ends up with was not read). If the mirror follows before the next waves, this
+defect may never be observed again. The fix would then be unneeded for that job, and would remain a guard against a
+layout that `requirements-npu.txt` still pins. Decide after the first log on the new image.
