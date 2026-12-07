@@ -232,3 +232,23 @@ covers the 2026-12-06 waves; the report is `reports/2026-12-07.md`.
   wrapper. No open PR mentions the script name. No PR exists from the branch. This settles the question the
   2026-12-06 section left open.
 - **Not repeated:** anything on NPU.
+
+## Second run of 2026-12-07: re-verification
+
+Written by the second scheduled run,
+[47749069135](https://github.com/lxb007981/verl-ci-watch/actions/runs/47749069135). It pushed nothing and moved no
+counter. Its part of the report is the last section of `reports/2026-12-07.md`. Nothing here changes the record above.
+
+- **The job, checked by hand: healthy.** I fetched
+  [146208529252](https://github.com/verl-project/verl/actions/runs/47689512231/job/146208529252) myself:
+  `Training Progress: 100%|██████████| 15/15 [22:26<00:00, 85.60s/it]` and `89.75s/it` on the next line, then `'Final
+  validation metrics: None'`, no traceback. VeOmni is cloned at `3336c403` (three lines of the pip install say so).
+- **The branch.** Fork head `45d92c7c` has `727af8a7` for its parent. Through the compare API its script blob equals that
+  of the previous head `3913e674`: `f8deaed4…`, one line changed (`set -x` -> `set -xo pipefail`). On `727af8a7` the
+  script is still blob `77376417…`.
+- **Exit status, run here** (stdlib harness written tonight: each script's own first line and final `| tee` pipeline,
+  the trainer a shell function that returns 0 or 1): `main` 1 -> 0 and 0 -> 0; the branch 1 -> 1 and 0 -> 0; the tee'd
+  log is written in all four cases. `bash -n` on the branch's script: clean.
+- **Upstream, read again:** no PR exists from the branch, and no open PR matches the script's name or has `pipefail`
+  in its title.
+- **Not repeated:** the PR gate, the pre-commit hooks, anything on NPU.

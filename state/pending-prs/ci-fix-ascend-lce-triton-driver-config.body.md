@@ -118,15 +118,18 @@ Whether they compile and run on `triton 3.5.0` / `triton_ascend 3.2.2` / `torch_
 source and not run on the device, torch_npu's 2.8.0 line has carried both in `NPUDeviceProp` since `Ascend/pytorch`
 commit `4145d84c9a` (2025-07-28), and the image's build is later.
 If the job fails further along with this change, the alternatives are to make the kernels work on the older stack,
-to run the SGLang nightly jobs with `actor_rollout_ref.model.use_fused_kernels=False` until their image moves to
-the newer Triton, or to move them to the CANN 9.1.0 image. I did not prepare any of those: each would be a guess
-without a run to read.
+or to run the SGLang nightly jobs with `actor_rollout_ref.model.use_fused_kernels=False`. Moving them to the CANN
+9.1.0 image is not one: that image installs the same Triton pair (next paragraph). I did not prepare any of those:
+each would be a guess without a run to read.
 
 **The image is about to change.** On 2026-12-07 #8955 moved the CANN 9.1.0 SGLang image onto the `latest-sglang-a3-ubuntu`
-tag on Quay. From the next nightly that pulls it, this job runs on another stack (sglang `v0.5.20`,
-`torch_npu 2.10.0.post6`), and this `AttributeError` may not occur there. I did not read which Triton that image
-installs, and nothing here was run on it. The guard this PR fixes is still wrong for the `triton-ascend==3.2.2` that
-`requirements-npu.txt` pins.
+tag on Quay. From the next nightly that pulls it, this job runs on sglang `v0.5.20` and `torch_npu 2.10.0.post6`
+on Python 3.12, and nothing here was run on it. The Triton pair does not change. The image's build log shows
+`Collecting triton-ascend==3.2.2 (from -r requirements-npu.txt (line 23))` and `Collecting triton==3.5.0`, and its
+`pip list` reads `triton 3.5.0` / `triton_ascend 3.2.2`, because `Dockerfile.ascend.sglang_9.1.0_a3` installs this
+repository's `requirements-npu.txt`. So this `AttributeError` is expected there too (from the pin and the source;
+not run), and the guard this PR fixes is still wrong for the `triton-ascend==3.2.2` that `requirements-npu.txt`
+pins.
 
 ### API and Usage Example
 

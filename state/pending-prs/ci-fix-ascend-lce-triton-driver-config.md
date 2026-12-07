@@ -14,6 +14,10 @@
 >   `latest-sglang-a3-ubuntu` tag on Quay (02:43 UTC, Dec 7); the mirror the nightly pulls from still served the old image at
 >   04:04 UTC. Details in the last section.
 
+> **Second run of 2026-12-07, correcting the bullet above:** the stack does not leave the nightly image. The CANN 9.1.0
+> image installs `triton 3.5.0` / `triton_ascend 3.2.2` from `requirements-npu.txt:23` (read from its build log). This fix
+> stays needed. Details in the last section.
+
 > **STATUS 2026-12-06: unchanged; the defect is still on `main`, still not observed (third night).**
 > - `origin/main` did not move since 2026-12-05, so the commit stays `562baac9` on `acaee214` (its parent; ahead 1,
 >   behind 0). Nothing was pushed, and no PR was opened.
@@ -352,3 +356,52 @@ image at 04:04 UTC. The new image has another stack (its Dockerfile builds sglan
 `torch-npu 2.10.0.post6`; which Triton it ends up with was not read). If the mirror follows before the next waves, this
 defect may never be observed again. The fix would then be unneeded for that job, and would remain a guard against a
 layout that `requirements-npu.txt` still pins. Decide after the first log on the new image.
+
+## Second run of 2026-12-07: re-verification and correction
+
+Written by the second scheduled run,
+[47749069135](https://github.com/lxb007981/verl-ci-watch/actions/runs/47749069135). It pushed nothing and moved no
+counter. Its part of the report is the last section of `reports/2026-12-07.md`.
+
+- **Correction: the paragraph above is wrong where it expects this defect to leave the nightly image.** The first run
+  did not read which Triton the CANN 9.1.0 image installs. The jobs API returns the log of a job that has finished
+  inside a running workflow (`gh api repos/verl-project/verl/actions/jobs/<job id>/logs --allow-escape-sequences`). In
+  the arm64 build of that image, job
+  [146349014866](https://github.com/verl-project/verl/actions/runs/47733800573/job/146349014866) of run
+  [47733800573](https://github.com/verl-project/verl/actions/runs/47733800573), on `de8f154d`:
+
+  ```
+  #11 [7/8] RUN ... git clone --recursive https://github.com/verl-project/verl.git verl && cd verl && pip install -r requirements-npu...
+  #11 12.09 Collecting triton-ascend==3.2.2 (from -r requirements-npu.txt (line 23))
+  #11 12.16   Downloading triton_ascend-3.2.2-cp312-cp312-manylinux_2_27_aarch64...whl (269.9 MB)
+  #11 23.79 Collecting triton==3.5.0 (from triton-ascend==3.2.2->-r requirements-npu.txt (line 23))
+  #12 [8/8] RUN pip list
+  #12 0.428 triton                                   3.5.0
+  #12 0.428 triton_ascend                            3.2.2
+  ```
+
+  This holds for every build of the image: `Dockerfile.ascend.sglang_9.1.0_a3:122` installs verl's own
+  `requirements-npu.txt`, whose line 23 pins `triton-ascend==3.2.2`. The nightly runners are aarch64, so the arm64
+  wheel is the one the job gets. On the new image the job still runs `triton 3.5.0` / `triton_ascend 3.2.2`, now on
+  Python 3.12.13 and `torch_npu 2.10.0.post6`. With `ci-fix/sglang-npu-init-before-server-args` in, it should raise
+  the same `AttributeError` at `lce_asc.py:115` there too. That is an expectation from the pin and the source, not a
+  run. **The branch stays needed, and the PR is worth opening whatever image the job ends up on.**
+- **The PR body was corrected.** Its two paragraphs that hedged on the new image now state the Triton versions read
+  from the build log, and the alternative "move them to the CANN 9.1.0 image" is marked as not a way around the guard.
+  The gate scripts were not re-run on the edited body; the edit is prose inside the Test section, far below the lines
+  `check_pr_description.py` compares.
+- **Re-verified from my own reads.**
+  - The defect is still on `727af8a7`: `lce_asc.py:115` reads `_triton_driver._active`, blob `d0d12936…`.
+  - The job failed earlier again, on the same frames as the first run describes: first scheduler traceback at log:2009-2036
+    of `data/2026-12-07/logs/r47682981966_146188068081_quick_start_qwen3_0_6b_fsdp2_sglang_ascend.log`, driver error at
+    log:2123-2171.
+  - The fork head `024ed2ea` has `727af8a7` for its parent. Through the compare API its blobs equal those of the previous
+    head `562baac9`: `1f11bb7d…` for `lce_asc.py` (11 added, 1 removed), `dddc9476…` for the test.
+  - Run here, stdlib only: `py_compile` of both files, clean. `_ensure_ascend_triton_driver`, cut out with `ast` and run
+    against four stand-in driver layouts (a script written tonight, not the branch's test): `main` raises
+    `AttributeError: 'LegacyDriverConfig' object has no attribute '_active'` on the triton-ascend 3.2 layout and passes
+    the other three; the branch passes all four.
+- **Not repeated:** the pytest file, `ruff`, `mypy`, the hooks, the PR gate. The first run's results stand for the same
+  commit. Nothing ran on an NPU.
+- **Upstream, read again:** no PR exists from the branch. A search of open PRs for `lce_asc` or `DriverConfig` returns
+  nothing.

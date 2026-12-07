@@ -102,8 +102,10 @@ model's first `compute_log_prob`, where it fails on `AttributeError: 'DriverConf
 
 **The image is about to change, and none of this was run on the new one.** On 2026-12-07 #8955 moved the CANN 9.1.0
 SGLang image onto the `latest-sglang-a3-ubuntu` tag on Quay; the mirror the nightly pulls from had not followed at
-04:04 UTC. That image has sglang `v0.5.20` and `torch_npu 2.10.0.post6`. Read from the sources, not executed: in
-sglang `v0.5.20`, `init_npu_backend` is at the same path and does the same re-mock, so the call added here stays valid;
+04:04 UTC. That image has sglang `v0.5.20` and `torch_npu 2.10.0.post6`, and the same `triton 3.5.0` /
+`triton_ascend 3.2.2` as the old one (its build log installs `requirements-npu.txt`). Read from the sources, not
+executed: in sglang `v0.5.20`, `init_npu_backend` is at the same path and does the same re-mock, so the call added
+here stays valid;
 in torch_npu's torch 2.10.0 line, `get_device_capability` still returns `None` unless `TORCH_NPU_DEVICE_CAPABILITY`
 is set; and `v0.5.20`'s `model_runner.py` no longer calls it, so whether a server actor left on the shim still takes
 the CUDA path there was not traced. The next log of the job decides it.

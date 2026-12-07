@@ -451,3 +451,38 @@ now `75242ac8`, pushed with `--force-with-lease`. This section covers the 2026-1
   (`model_runner.py:352`) and moved `ServerArgs`' device field into `sglang.srt.arg_groups.fields.device`. I did not trace
   whether a server actor left on the shim still ends up with `device == "cuda"` there.
 - **The next log of this job decides it.** If it fails on a different signature, that is a new entry, not this one.
+
+## Second run of 2026-12-07: re-verification and additions
+
+Written by the second scheduled run,
+[47749069135](https://github.com/lxb007981/verl-ci-watch/actions/runs/47749069135). It pushed nothing and moved no
+counter. Its part of the report is the last section of `reports/2026-12-07.md`.
+
+- **Same signature, read again.** [146188068081](https://github.com/verl-project/verl/actions/runs/47682981966/job/146188068081):
+  trainer started 18:06:19 UTC (log:674), one step configured (log:1866), engines built 18:08:27 (log:1814), eight
+  schedulers dead by 18:09:29 (log:2009-2036 and 2180-2205), `ActorDiedError` for `SGLangHttpServer` at
+  `async_sglang_server.py:922` (log:2123-2171), exit code 1 at 18:09:38 (log:2215, 2240). The shim's ImportWarning is
+  the server actor's first line (log:1886); MindSpeed's adaptor follows (log:2082, 2087).
+- **The branch.** Fork head `75242ac8` has `727af8a7` for its parent. Through the compare API its blobs equal those of
+  the previous head `3f69526f`: `bfafdad0…` for `async_sglang_server.py` (11 added, 1 removed), `aea70faa…` for the
+  test. `py_compile` of both files, clean. The pytest suites were not repeated; the first run's results stand for the
+  same commit.
+- **Addition: the new image keeps the Triton pair the next failure of this job needs.** Its build log
+  (job [146349014866](https://github.com/verl-project/verl/actions/runs/47733800573/job/146349014866) of run
+  [47733800573](https://github.com/verl-project/verl/actions/runs/47733800573)) installs `triton-ascend==3.2.2` from
+  `requirements-npu.txt` and ends with `triton 3.5.0` / `triton_ascend 3.2.2`. So on the new image this fix leads to
+  the LCE guard, as on the old one. The remark in the first run's part of the LCE record, that the LCE signature "may
+  never be observed again" on that image, does not hold; that record carries the correction.
+- **Addition: the rest of the image's package list**, from the same log: sglang 0.5.20, sgl_kernel_npu 2026.9.0,
+  megatron-core 0.18.0, megatron-bridge 0.5.0, mindspeed 0.18.0, tensordict 0.14.3, torch 2.10.0, torch_npu
+  2.10.0.post6, transformers 5.12.1, verl 0.11.0.dev0, on Python 3.12.13.
+- **The three v0.5.20 source facts, read again from the tag** (three files fetched through the API, not executed):
+  `get_device()` returns `"cuda"` whenever `torch.cuda.is_available()` is true (`python/sglang/srt/utils/common.py`,
+  lines 896-908); `model_runner.py:352` sets `self.device = get_device().device`, and the file has no
+  `get_device_capability` call; `init_npu_backend()` is at `hardware_backend/npu/utils.py:198`, with the re-mock of
+  `torch.cuda.is_available` on line 219. So the condition this fix removes in the server actor is the same on v0.5.20.
+  Whether the launch fails without the fix on the new image is still not traced.
+- **Upstream, read again:** [#8962](https://github.com/verl-project/verl/pull/8962) is open, not a draft, `MERGEABLE`,
+  head `e398d7dd`. No PR exists from the branch. A search of open PRs for `init_npu_backend` or `transfer_to_npu`
+  returns nothing.
+- **Not repeated:** `ruff`, `mypy`, the hooks, the PR gate, anything on NPU.
