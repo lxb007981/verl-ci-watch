@@ -47,8 +47,9 @@ SGLang server dies at launch, because SGLang resolves its device as `cuda`
 [145772176966](https://github.com/verl-project/verl/actions/runs/47551551561/job/145772176966),
 [146188068081](https://github.com/verl-project/verl/actions/runs/47682981966/job/146188068081)). That has its own
 fix, `ci-fix/sglang-npu-init-before-server-args`. Both are needed for the job to pass; they touch different files.
-**On Dec 7 and Dec 8 it failed earlier still.** The image moved to the CANN 9.1.0 one (SGLang v0.5.20) and #9078 moved
-verl to SGLang 1.0.0 APIs, so the job now dies at import, before any engine is built:
+**On Dec 7 it failed earlier still.** The image moved to the CANN 9.1.0 one (SGLang v0.5.20) and #9078 moved
+verl to SGLang 1.0.0 APIs, so the job now dies at rollout-class import (after the ref and actor FSDP2 engines build,
+before any rollout server is launched or step runs):
 [146864555093](https://github.com/verl-project/verl/actions/runs/47886402831/job/146864555093) (2026-12-07 18:05 UTC,
 `main` `8fe1cc2a`), `ImportError: cannot import name 'admin_auth_headers' from 'sglang.srt.utils.auth'`. That is not
 addressed by either branch.

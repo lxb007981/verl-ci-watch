@@ -521,11 +521,13 @@ ImportError: cannot import name 'admin_auth_headers' from 'sglang.srt.utils.auth
   Python 3.12.13, `megatron-bridge 0.5.0+fcbb603` (log:227). The mirror followed between 04:58 UTC on Dec 7 and this wave.
 - **Cause of the new failure, by source.** The import was added by #9078 (`4f35088d`, merged 2026-12-07 05:45 UTC),
   which moved verl to SGLang 1.0.0 (`pyproject.toml`: `sglang==1.0.0`; `727af8a7` still had `sglang==0.5.20`, the
-  version this image has). In sglang `v0.5.20`, `python/sglang/srt/utils/auth.py` has eight top-level names
+  version this image has). In sglang `v0.5.20`, `python/sglang/srt/utils/auth.py` has seven top-level names
   (`AuthDecision`, `AuthLevel`, `auth_level`, `_get_auth_level_from_app_and_scope`, `app_has_admin_force_endpoints`,
-  `decide_request_auth`, `add_api_key_middleware`) and neither helper. Two more 1.0-only points would follow:
-  `v0.5.20`'s `ServerArgs` has no `api_key` or `admin_api_key` field, which `launch_server` now passes, and its
-  `http_server.py` has no `/begin_weight_update` or `/end_weight_update` route. So this is not a one-import gap.
+  `decide_request_auth`, `add_api_key_middleware`) and neither helper. A second 1.0-only point follows at weight sync:
+  `v0.5.20`'s `entrypoints/http_server.py` has no `/begin_weight_update` or `/end_weight_update` route, which
+  `sglang_rollout.py` now calls around every `update_weights` / `_update_weights_delta` (note: `ServerArgs` in v0.5.20
+  *does* declare `api_key` and `admin_api_key`, moved to `arg_groups/fields/serving.py:155,159`). So this is not a
+  one-import gap.
 - **For this fix, by source.** In sglang `v1.0.0`, `init_npu_backend` is at
   `python/sglang/srt/hardware_backend/npu/utils.py:231`, wrapped in `_call_once`, and still sets
   `torch.cuda.is_available = lambda: False` (lines 250-251). The call this branch adds stays valid on v1.0.0.

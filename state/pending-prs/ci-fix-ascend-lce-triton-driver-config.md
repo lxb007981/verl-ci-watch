@@ -422,7 +422,8 @@ counter. Its part of the report is the last section of `reports/2026-12-07.md`.
 - **Not observed for a fifth night; the job fails earlier than before.**
   [146864555093](https://github.com/verl-project/verl/actions/runs/47886402831/job/146864555093) (2026-12-07 18:05 UTC,
   `main` `8fe1cc2a`, pod `10.0.1.188`, driver `26.1.3`) dies at `http_server_engine.py:62` on
-  `ImportError: cannot import name 'admin_auth_headers'`, before any engine finishes building. Cause: #9078 moved verl
+  `ImportError: cannot import name 'admin_auth_headers'`, right after the ref and actor FSDP2 engines build (log:1919,
+  1933) and before any rollout server is launched or step runs. Cause: #9078 moved verl
   to SGLang 1.0.0 APIs; the image has v0.5.20. No branch covers that; it is the entry
   `quick_start_qwen3_0_6b_fsdp2_sglang_ascend::importerror-cannot-import-name-admin-auth-headers-from-sglang-srt-utils-auth`
   in the memory.
