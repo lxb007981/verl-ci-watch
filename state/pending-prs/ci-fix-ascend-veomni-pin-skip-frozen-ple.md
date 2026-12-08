@@ -1,5 +1,16 @@
 # Pending fix branch — ci-fix/ascend-veomni-pin-skip-frozen-ple
 
+> **STATUS 2026-12-08: rebased and force-pushed with lease; the job is healthy for the seventh night, and the script on `main` still lacks `pipefail`.**
+> - Commit `7fd15231` on `main` `d8814ac5` (was `45d92c7c` on `727af8a7`), identical patch (`git range-diff` `=`). The
+>   script was not touched on `main` in between. No PR was opened.
+> - The job trained 15/15 on the 2026-12-07 waves, read by hand from the log:
+>   [146909092932](https://github.com/verl-project/verl/actions/runs/47898980596/job/146909092932), 18:02 of training,
+>   no traceback.
+> - The exit-status check was repeated on `7fd15231`: `main` turns a trainer exit of 1 into a script exit of 0, the
+>   branch into 1. The same gap hid a crash in the 30B Megatron+SGLang job tonight, whose training step is `success`
+>   although all 16 workers died; that script now has its own branch for a different defect.
+>   Details under "Re-verification of 2026-12-08" at the end of this record.
+
 > **STATUS 2026-12-07: rebased and force-pushed with lease; the job is healthy for the sixth night, and the script on `main` still lacks `pipefail`.**
 > - Commit `45d92c7c` on `main` `727af8a7` (was `3913e674` on `acaee214`), identical patch (`git range-diff` `=`). The two
 >   commits that landed in between (#8955, #9029) do not touch the script. No PR was opened.
@@ -28,7 +39,7 @@
 >   one-line change. Keep it, fold it into a broader change to the nightly scripts, or drop it — the
 >   reviewer's call. The same gap is why this job could pass green for four nights while crashing.
 
-- **Branch:** `ci-fix/ascend-veomni-pin-skip-frozen-ple` (one commit, `45d92c7c`, on `origin/main` `727af8a7`)
+- **Branch:** `ci-fix/ascend-veomni-pin-skip-frozen-ple` (one commit, `7fd15231`, on `origin/main` `d8814ac5`)
 - **Fork branch URL:** https://github.com/lxb007981/verl/tree/ci-fix/ascend-veomni-pin-skip-frozen-ple
 - **Compare link:** https://github.com/verl-project/verl/compare/main...lxb007981:ci-fix/ascend-veomni-pin-skip-frozen-ple
 - **PR body to reuse:** `state/pending-prs/ci-fix-ascend-veomni-pin-skip-frozen-ple.body.md` (no PR opened; rewritten on 2026-12-01, rebases noted 2026-12-03, 2026-12-04 and 2026-12-05)
@@ -47,6 +58,12 @@
   137. The job trained 15/15 again on Dec 3 (job 144524074113, run 47182154587, pod 10.0.0.147, driver 25.5.1,
   VeOmni `3336c403`, 21:46 of training, 37 minutes end to end, no traceback). No PR exists from the branch; no open
   PR mentions the script (both searched 2026-12-04).
+- **Rebased 2026-12-08** onto `d8814ac5` and pushed with `--force-with-lease`: `45d92c7c` -> `7fd15231`, identical
+  patch (`git range-diff` `=`). Ten commits landed on `main` in between (#9077 to #9110); none touches the script,
+  whose blob is `77376417…` on `main` and `f8deaed4…` on every head of this branch. On `d8814ac5` it still has `set -x`
+  on line 1 and the `tee` pipe on line 137. `bash -n` clean on `7fd15231`; the exit-status check gives the same result
+  (see the last section). The job trained 15/15 on Dec 7 (job 146909092932, run 47898980596, pod `10.0.11.31`, driver
+  `26.0.rc3`, VeOmni `3336c403`, 18:02 of training, no traceback). No PR exists from the branch.
 - **PR title:** `[ci] fix: propagate the trainer exit status in the VeOmni Ascend nightly script`
   (the earlier title named the pin alignment too; that part is upstream)
 - **Prepared:** 2026-11-29 (commits `8b1d680a` and `6e43a37e` on `22a8903a`); **rebased 2026-11-30** onto `1b0ab73b`
@@ -252,3 +269,28 @@ counter. Its part of the report is the last section of `reports/2026-12-07.md`. 
 - **Upstream, read again:** no PR exists from the branch, and no open PR matches the script's name or has `pipefail`
   in its title.
 - **Not repeated:** the PR gate, the pre-commit hooks, anything on NPU.
+
+## Re-verification of 2026-12-08
+
+- **The job, checked by hand: healthy, seventh night.** I fetched
+  [146909092932](https://github.com/verl-project/verl/actions/runs/47898980596/job/146909092932) myself
+  (`data/2026-12-08/logs/extra/`): `Training Progress: 100%|██████████| 15/15 [18:02<00:00, 67.31s/it]` and `72.15s/it`
+  on the next line (extra log:12607-12608), no traceback. VeOmni is cloned at `3336c403` (extra log:5061). Pod
+  `10.0.11.31`, driver `26.0.rc3`, `main` `8fe1cc2a`. The job ran on the 19:09 UTC wave and has no checking-script
+  step (its step list ends with the run step), so this read is still the only evidence that the trainer did not crash.
+- **The gap showed again tonight, in another job.** `nightlyCI_grpo-qwen3-30b-megatron-sglang_ascend`,
+  [146824410532](https://github.com/verl-project/verl/actions/runs/47875060061/job/146824410532): all 16 workers died
+  at an import four minutes in, and GitHub records the training step as `success`. Its script has the same last line
+  (`"$@" | tee $LOG_DIR/$SCRIPT_NAME.log`, line 243) under `set -x` (line 2). A new branch of today,
+  `ci-fix/ascend-sglang-unquant-sed-guard`, fixes the import failure in that script and leaves `pipefail` out.
+- **The branch.** Fork head `7fd15231` has `d8814ac5` for its parent; `git range-diff` against `45d92c7c` reports `=`.
+  The script's blob is `f8deaed4…`; on `main` `d8814ac5` it is `77376417…`.
+- **Exit status, run here** (stdlib harness: the script's own `set` line and its own final `| tee` pipeline, the trainer
+  swapped for a stub that exits with a chosen status): `main` 1 -> 0 and 0 -> 0; the branch 1 -> 1 and 0 -> 0; the tee'd
+  log is written in all four cases. The `main` side was run on `d8814ac5`. `bash -n` on the branch's script: clean.
+  `check_license`, `check_device_api_usage` and `validate_structure` on `7fd15231`: exit 0. The PR gate on the edited
+  body: both scripts accept.
+- **Upstream, read again:** no PR exists from the branch (search API, `head:ci-fix/ascend-veomni-pin-skip-frozen-ple`:
+  0). Of the 51 open PRs matching `nightly_ci_ascend`, `special_npu`, `unquant`, `26032`, `nightly_ascend` or
+  `ascend sglang`, none changes this script.
+- **Not repeated:** the full pre-commit suite, anything on NPU.

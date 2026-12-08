@@ -1,5 +1,15 @@
 # Pending fix branch — ci-fix/ascend-lce-triton-driver-config
 
+> **STATUS 2026-12-08: rebased and force-pushed with lease; the defect is still on `main`, still not observed (fifth night).**
+> - Commit `c9fcbf66` on `main` `d8814ac5` (was `024ed2ea` on `727af8a7`), identical patch (`git range-diff` `=`). #9106
+>   rewrote most of `lce_asc.py` on `main` in between and left this guard as it was (lines 113-134). No PR was opened.
+> - The image moved to the CANN 9.1.0 one (SGLang 0.5.20), with the same `triton 3.5.0` / `triton_ascend 3.2.2`. The job
+>   dies earlier than before, at an import that needs SGLang 1.0.0 (#9078 against the image's v0.5.20):
+>   [146864555093](https://github.com/verl-project/verl/actions/runs/47886402831/job/146864555093).
+> - Re-run on `c9fcbf66` without torch: the guard passes five stand-in layouts; `main`'s file fails the two
+>   triton-ascend 3.2 layouts with the CI's `AttributeError`. `ruff`, `mypy`, `py_compile`, four hooks and the PR gate
+>   were repeated. Details under "Re-verification of 2026-12-08" at the end of this record.
+
 > **STATUS 2026-12-07: rebased and force-pushed with lease; the defect is still on `main`, still not observed (fourth night).**
 > - Commit `024ed2ea` on `main` `727af8a7` (was `562baac9` on `acaee214`), identical patch (`git range-diff` `=`). Two
 >   commits landed in between, #8955 and #9029; neither touches this file or anything under `verl/` or `tests/`. No PR
@@ -49,13 +59,14 @@
 >   `ci-fix/sglang-npu-init-before-server-args`. Both branches are needed for the job to go green; they touch
 >   different files. This one was not observed tonight: the "second night" evidence below is from Dec 2.
 
-- **Branch:** `ci-fix/ascend-lce-triton-driver-config` (one commit, `024ed2ea`, on `origin/main` `727af8a7`)
+- **Branch:** `ci-fix/ascend-lce-triton-driver-config` (one commit, `c9fcbf66`, on `origin/main` `d8814ac5`)
 - **Fork branch URL:** https://github.com/lxb007981/verl/tree/ci-fix/ascend-lce-triton-driver-config
 - **Compare link:** https://github.com/verl-project/verl/compare/main...lxb007981:ci-fix/ascend-lce-triton-driver-config
 - **PR body to reuse:** `state/pending-prs/ci-fix-ascend-lce-triton-driver-config.body.md` (no PR opened; rewritten on 2026-12-04 for the new paths)
 - **PR title:** `[hardware, training_utils] fix: accept the triton-ascend 3.2 driver config in the Ascend LCE kernel`
 - **Prepared:** 2026-12-03 (commit `1db47abe` on `45251090`); **rebased 2026-12-04** onto `67507893` (`69a61625`);
-  **rebased 2026-12-05** onto `acaee214` (`562baac9`); **rebased 2026-12-07** onto `727af8a7` (`024ed2ea`)
+  **rebased 2026-12-05** onto `acaee214` (`562baac9`); **rebased 2026-12-07** onto `727af8a7` (`024ed2ea`);
+  **rebased 2026-12-08** onto `d8814ac5` (`c9fcbf66`)
 - **Not run on NPU.** Validation is log analysis plus the CPU checks listed below.
 
 ## Target job / run
@@ -405,3 +416,42 @@ counter. Its part of the report is the last section of `reports/2026-12-07.md`.
   commit. Nothing ran on an NPU.
 - **Upstream, read again:** no PR exists from the branch. A search of open PRs for `lce_asc` or `DriverConfig` returns
   nothing.
+
+## Re-verification of 2026-12-08
+
+- **Not observed for a fifth night; the job fails earlier than before.**
+  [146864555093](https://github.com/verl-project/verl/actions/runs/47886402831/job/146864555093) (2026-12-07 18:05 UTC,
+  `main` `8fe1cc2a`, pod `10.0.1.188`, driver `26.1.3`) dies at `http_server_engine.py:62` on
+  `ImportError: cannot import name 'admin_auth_headers'`, before any engine finishes building. Cause: #9078 moved verl
+  to SGLang 1.0.0 APIs; the image has v0.5.20. No branch covers that; it is the entry
+  `quick_start_qwen3_0_6b_fsdp2_sglang_ascend::importerror-cannot-import-name-admin-auth-headers-from-sglang-srt-utils-auth`
+  in the memory.
+- **The image is the one this record expected.** The job prints CANN toolkit 9.1.0 (log:45) and `pip list` reads
+  `triton 3.5.0` / `triton_ascend 3.2.2` (log:367-368), `torch 2.10.0` / `torch_npu 2.10.0.post6` (log:356, 359),
+  Python 3.12. So the guard is still wrong for the Triton pair this image carries, and `requirements-npu.txt` still
+  pins `triton-ascend==3.2.2` on `main` `d8814ac5`.
+- **The defect is still on `main`.** `lce_asc.py:115` reads `_triton_driver._active` outside its `try` (blob
+  `e1337cb4…`). The file changed on `main` in #9106 (`6e66ef71`, 2026-12-08) everywhere but the guard: lines 113-134 are
+  the same as on `727af8a7`. `git grep` on `origin/main`: this is the only code under `verl/` that reads Triton's driver
+  selection.
+- **The branch.** Fork head `c9fcbf66` has `d8814ac5` for its parent; `git range-diff` against `024ed2ea` reports `=`
+  (identical patch). Blobs: `lce_asc.py` `2da3b8e3…` (it was `1f11bb7d…` on the previous two heads, because `main`'s
+  file changed); the test file `dddc9476…`, unchanged.
+- **Run here on `c9fcbf66`**, stdlib only, no torch or Triton:
+  - `_ensure_ascend_triton_driver`, cut out with `ast` and run against five stand-in layouts (a script written tonight,
+    not the branch's test): all five pass. The layouts are: upstream Triton with `_active=None` (selects Ascend);
+    upstream Triton with `_active` set (no-op); triton-ascend 3.2, no `_active` and `active` bound (no-op, no
+    `AttributeError`); no `_active` and `active` None (selects Ascend); `_triton_driver is None` (returns).
+  - The same script on `main`'s file (a worktree at `d8814ac5`): the two layouts without `_active` raise
+    `AttributeError: 'types.SimpleNamespace' object has no attribute '_active'`; the other three pass.
+  - `ruff check` ("All checks passed!"), `ruff format --check` (2 files already formatted), `mypy` ("no issues found in 2
+    source files"; weak evidence, `ignore_errors = true`), `py_compile` of both files: clean. `check_license`,
+    `check_device_api_usage`, `check_import_boundaries` (323 files), `validate_structure`: exit 0. The PR gate on the
+    edited body: both scripts accept.
+  - **Not repeated:** the branch's pytest file (it needs torch), the full pre-commit suite, anything on NPU.
+- **The vLLM jobs are not affected by this guard.** Their image installs `triton-ascend==3.6.0.post2` after
+  `requirements-npu.txt` (`Dockerfile.ascend_9.2.1_a3:87`), and tonight's vLLM jobs print `triton 3.6.0` /
+  `triton_ascend 3.6.0.post2`. Nine vLLM jobs ran tonight, six of them to their last step on the fused-kernel default.
+- **Upstream, read again:** no PR exists from the branch (search API, `head:ci-fix/ascend-lce-triton-driver-config`: 0).
+  Of the 51 open PRs matching `nightly_ci_ascend`, `special_npu`, `unquant`, `26032`, `nightly_ascend` or
+  `ascend sglang`, none touches `lce_asc.py`.

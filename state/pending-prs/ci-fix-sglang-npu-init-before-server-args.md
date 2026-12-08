@@ -1,5 +1,18 @@
 # Pending fix branch — ci-fix/sglang-npu-init-before-server-args
 
+> **STATUS 2026-12-08: rebased and force-pushed with lease. The signature was not reached: the job now dies earlier, at an import that needs SGLang 1.0.0.**
+> - Commit `2fbeb85a` on `main` `d8814ac5` (was `75242ac8` on `727af8a7`). The source block is unchanged and sits right
+>   before `ServerArgs(**args)`. The rebase crossed #9078, which reworked `launch_server`; the test's stand-ins were
+>   updated for it. No PR was opened.
+> - The image moved. The 2026-12-07 18:05 UTC job prints CANN 9.1.0 and sglang 0.5.20 and fails before any server is
+>   launched, at `http_server_engine.py:62`: `ImportError: cannot import name 'admin_auth_headers'`
+>   ([146864555093](https://github.com/verl-project/verl/actions/runs/47886402831/job/146864555093)). verl `main` has
+>   pinned `sglang==1.0.0` since #9078 (merged 2026-12-07 05:45 UTC); the image has v0.5.20. That gap is a separate
+>   entry in the memory and has no branch.
+> - CPU tests on `2fbeb85a`: 2 passed (198 with the two PD contract files); with `main`'s source file, 1 failed, 1
+>   passed. `ruff`, `mypy`, `py_compile`, four hooks and the PR gate were re-run.
+> - **Whether this fix is needed on the new image is unobserved.** Details under "2026-12-08" at the end of this record.
+
 > **STATUS 2026-12-07: rebased and force-pushed with lease; still failing on `main`, fourth night. The job's image is about to change.**
 > - Commit `75242ac8` on `main` `727af8a7` (was `3f69526f` on `acaee214`), identical patch (`git range-diff` `=`). Two commits
 >   landed in between, #8955 and #9029; both touch workflows and Dockerfiles only, nothing under `verl/`, `tests/` or
@@ -31,13 +44,14 @@
 > - CPU tests re-run on `3f69526f`: 2 passed (198 with the neighbouring PD contract files); with `main`'s source file,
 >   1 failed, 1 passed.
 
-- **Branch:** `ci-fix/sglang-npu-init-before-server-args` (one commit, `75242ac8`, on `origin/main` `727af8a7`)
+- **Branch:** `ci-fix/sglang-npu-init-before-server-args` (one commit, `2fbeb85a`, on `origin/main` `d8814ac5`)
 - **Fork branch URL:** https://github.com/lxb007981/verl/tree/ci-fix/sglang-npu-init-before-server-args
 - **Compare link:** https://github.com/verl-project/verl/compare/main...lxb007981:ci-fix/sglang-npu-init-before-server-args
 - **PR body to reuse:** `state/pending-prs/ci-fix-sglang-npu-init-before-server-args.body.md` (no PR opened)
 - **PR title:** `[rollout, sglang] fix: run SGLang's NPU backend init before building ServerArgs`
 - **Prepared:** 2026-12-04 (commit `0b520f7f` on `67507893`, covering the 2026-12-03 waves); **rebased 2026-12-05** onto
-  `acaee214` (`3f69526f`); **rebased 2026-12-07** onto `727af8a7` (`75242ac8`)
+  `acaee214` (`3f69526f`); **rebased 2026-12-07** onto `727af8a7` (`75242ac8`); **rebased 2026-12-08** onto
+  `d8814ac5` (`2fbeb85a`)
 - **Not run on NPU.** Validation is log analysis plus the CPU checks listed below.
 
 ## Target job / run
@@ -486,3 +500,51 @@ counter. Its part of the report is the last section of `reports/2026-12-07.md`.
   head `e398d7dd`. No PR exists from the branch. A search of open PRs for `init_npu_backend` or `transfer_to_npu`
   returns nothing.
 - **Not repeated:** `ruff`, `mypy`, the hooks, the PR gate, anything on NPU.
+
+## 2026-12-08: the job fails earlier, so this signature was not reached
+
+- **The job.** [146864555093](https://github.com/verl-project/verl/actions/runs/47886402831/job/146864555093)
+  (2026-12-07 18:05 UTC wave, `main` `8fe1cc2a`, pod `10.0.1.188`, driver `26.1.3`). The trainer started at 18:07:30 UTC
+  (log:677) with one step configured; the training step failed with exit code 1 at 18:09:40 (log:2312). No server was
+  launched. All eight `WorkerDict.actor_rollout_ref_init_model()` tasks die in
+  `engine_workers.py:730 init_model` -> `rollout/base.py:160 get_rollout_class` -> `sglang_rollout.py:33` ->
+  `http_server_engine.py:62` (log:2214-2282):
+
+```
+File "/__w/verl/verl/verl/workers/rollout/sglang/http_server_engine.py", line 62, in <module>
+    from sglang.srt.utils.auth import admin_auth_headers, bearer_auth_headers
+ImportError: cannot import name 'admin_auth_headers' from 'sglang.srt.utils.auth' (/sglang/python/sglang/srt/utils/auth.py)
+```
+
+- **The image is the CANN 9.1.0 one.** CANN toolkit 9.1.0 (log:45), sglang 0.5.20 (log:335), `sgl_kernel_npu 2026.9.0`
+  (log:334), torch 2.10.0 / `torch_npu 2.10.0.post6` (log:356, 359), triton 3.5.0 / `triton_ascend 3.2.2` (log:367-368),
+  Python 3.12.13, `megatron-bridge 0.5.0+fcbb603` (log:227). The mirror followed between 04:58 UTC on Dec 7 and this wave.
+- **Cause of the new failure, by source.** The import was added by #9078 (`4f35088d`, merged 2026-12-07 05:45 UTC),
+  which moved verl to SGLang 1.0.0 (`pyproject.toml`: `sglang==1.0.0`; `727af8a7` still had `sglang==0.5.20`, the
+  version this image has). In sglang `v0.5.20`, `python/sglang/srt/utils/auth.py` has eight top-level names
+  (`AuthDecision`, `AuthLevel`, `auth_level`, `_get_auth_level_from_app_and_scope`, `app_has_admin_force_endpoints`,
+  `decide_request_auth`, `add_api_key_middleware`) and neither helper. Two more 1.0-only points would follow:
+  `v0.5.20`'s `ServerArgs` has no `api_key` or `admin_api_key` field, which `launch_server` now passes, and its
+  `http_server.py` has no `/begin_weight_update` or `/end_weight_update` route. So this is not a one-import gap.
+- **For this fix, by source.** In sglang `v1.0.0`, `init_npu_backend` is at
+  `python/sglang/srt/hardware_backend/npu/utils.py:231`, wrapped in `_call_once`, and still sets
+  `torch.cuda.is_available = lambda: False` (lines 250-251). The call this branch adds stays valid on v1.0.0.
+- **The branch.** Fork head `2fbeb85a` has `d8814ac5` for its parent. `git range-diff` against `75242ac8` reports `!`:
+  the `async_sglang_server.py` hunk adds the same lines (`import ..., is_npu_available` and the ten-line block), with
+  context changed by #9078 (blob `237b26e7…`; `main` has `083eb542…`). Right after the rebase the branch's own test
+  failed with `NameError: name 'secrets' is not defined`, because #9078 made `launch_server` call
+  `secrets.token_urlsafe(32)` and removed `apply_sglang_envs_patch`, `default_moe_runner_backend` and the version
+  check. The test now passes `secrets` and no longer passes those three (blob `fad7afc4…`, was `aea70faa…`).
+- **Run here on `2fbeb85a`** (Python 3.14.4, `pytest 9.2.0`, `ruff 0.12.2`, `mypy 1.17.0`, no torch, no SGLang):
+  the test file, 2 passed; with `test_pd_contracts_on_cpu.py` and `test_multi_pd_contracts_on_cpu.py`, 198 passed.
+  The same test in a worktree at `main` `d8814ac5`: 1 failed (`['ServerArgs'] == ['init_npu_backend', 'ServerArgs']`),
+  1 passed. `ruff check`, `ruff format --check`, `mypy` and `py_compile` on both files: clean. `check_license`,
+  `check_device_api_usage`, `check_import_boundaries` (323 files), `validate_structure`: exit 0. The PR gate on the
+  edited body: both scripts accept.
+- **Upstream.** No PR exists from the branch (search API, `head:ci-fix/sglang-npu-init-before-server-args`: 0). Of the
+  51 open PRs matching `nightly_ci_ascend`, `special_npu`, `unquant`, `26032`, `nightly_ascend` or `ascend sglang`,
+  three touch `async_sglang_server.py`: #7483, #8387 and #8962, none for this.
+- **Not established.** Whether the launch crash this branch fixes exists on SGLang 0.5.20 or 1.0.0. No job has reached
+  the launch on the new image. **Recommendation for the reviewer:** do not open this PR on the strength of the old logs
+  alone; wait for a log that gets past the import without the fix and shows the crash, or drop the branch if it passes.
+- **Not repeated:** the full pre-commit suite, anything on NPU.

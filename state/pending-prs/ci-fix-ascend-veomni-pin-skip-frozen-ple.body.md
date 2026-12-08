@@ -33,7 +33,9 @@ that matches `pipefail`, `veomni`, `nightly_ci_ascend` or `special_npu` in GitHu
 `run_grpo_qwen3_30b_veomni_fsdp.sh`. Four change other scripts in the same directory (#8057, #8068, #9028, #9077).
 Three of the `pipefail` hits are the HCCL-diagnostics drafts #8670, #8667 and #8732; they edit the nightly workflow
 files, to wire in a diagnostics wrapper. No open PR mentions the script name. The name search was repeated on
-2026-12-03, 2026-12-05 and 2026-12-07 with the same result.
+2026-12-03, 2026-12-05 and 2026-12-07 with the same result. On 2026-12-08 the file lists of the 51 open PRs matching
+`nightly_ci_ascend`, `special_npu`, `unquant`, `26032`, `nightly_ascend` or `ascend sglang` were read: none changes
+this script.
 
 **Please judge this against the contribution policy first.** verl's agent instructions ask contributors not to
 open one-off PRs for tiny edits. As a standalone change this is a one-line PR. The case for it is that the
@@ -62,6 +64,13 @@ same result. In that repeat `DEVICE=npu` was set in the environment, so the scri
 took the `gpu` branch. On 2026-12-07 it was repeated once more in a shorter form: only the script's first line and its
 trainer pipeline (lines 129-137), with `python3` replaced by a shell function that returns the chosen status. `main`
 (`727af8a7`): trainer 1 -> script 0, trainer 0 -> 0. This branch (`45d92c7c`): 1 -> 1, 0 -> 0.
+
+On 2026-12-08 the branch was rebased onto `main` `d8814ac5` as `7fd15231`, with an identical patch (`git range-diff`
+`=`); the script was not touched on `main` in between (`set -x` on line 1, the `tee` pipe on line 137). `bash -n` is
+clean. The stub run was repeated in the shorter form, with the script's own `set` line and its own pipeline line, the
+trainer swapped for a stub that exits with a chosen status: `main` (`d8814ac5`) 1 -> 0 and 0 -> 0; this branch
+(`7fd15231`) 1 -> 1 and 0 -> 0. The `tee`'d log is written in all four cases. The license, device-API and structure
+hooks and verl's PR gate were run on `7fd15231` and accept.
 
 - `bash -n tests/special_npu/nightly_ci_ascend/run_grpo_qwen3_30b_veomni_fsdp.sh`: clean.
 - The script, copied with only its `LOG_DIR` line redirected to a temp directory and `python3` replaced by a
@@ -101,7 +110,9 @@ on Dec 3 ([144524074113](https://github.com/verl-project/verl/actions/runs/47182
 ([145293238308](https://github.com/verl-project/verl/actions/runs/47405043029/job/145293238308), 15/15 in 17:25),
 on Dec 5 ([145791717461](https://github.com/verl-project/verl/actions/runs/47557733303/job/145791717461), 15/15 in
 22:35) and on Dec 6 ([146208529252](https://github.com/verl-project/verl/actions/runs/47689512231/job/146208529252),
-15/15 in 22:26).
+15/15 in 22:26), and on Dec 7 on `main` `8fe1cc2a`
+([146909092932](https://github.com/verl-project/verl/actions/runs/47898980596/job/146909092932), 15/15 in 18:02, no
+traceback). I read the Dec 7 log by hand for that line, because `main`'s script reports a crashed trainer as `success`.
 
 AI assistance: this branch was prepared by an automated agent (Claude) from nightly CI logs. No human has
 reviewed or run it yet.
@@ -123,7 +134,11 @@ Seen while tracing this, not addressed:
   still fails the job: in [142028661596](https://github.com/verl-project/verl/actions/runs/46469912228/job/142028661596)
   (Nov 30 17:08 UTC) the training step is recorded as `success` although the trainer crashed, and only the
   check step fails. They were left alone to keep this change to the one job whose crash has no other signal.
-  Whether their trainers exit 0 after a healthy run was not checked.
+  Whether their trainers exit 0 after a healthy run was not checked. It happened again on 2026-12-07 in
+  [146824410532](https://github.com/verl-project/verl/actions/runs/47875060061/job/146824410532): all 16 workers of
+  `run_grpo_qwen3_30b_megatron_sglang_npu.sh` died at import and the training step is `success`. A separate branch
+  of 2026-12-08 fixes a different defect in that script (`ci-fix/ascend-sglang-unquant-sed-guard`); its missing
+  `pipefail` is still unaddressed.
 - Three sibling scripts already run under `set -xeuo pipefail` (`run_grpo_qwen3_5_2b_fsdp2_npu.sh`,
   `run_grpo_qwen3_5_2b_fsdp_turbo_npu.sh`, `run_gspo_qwen3_8b_fsdp2_npu.sh`), and their jobs pass with it.
 

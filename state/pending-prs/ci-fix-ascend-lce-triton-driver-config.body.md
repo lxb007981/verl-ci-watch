@@ -19,7 +19,7 @@ AttributeError: 'DriverConfig' object has no attribute '_active'
 ```
 
 (The path is the one the job logged before #8978. The file is now under `verl/workers/kernel/`, and this line is
-unchanged there, at line 115; #9009 has since changed the rest of the file.)
+unchanged there, at line 115; #9009 and #9106 have since changed the rest of the file.)
 
 Called from `engine_workers.py:781 compute_log_prob` (the reference model) -> `dense_common.py:282
 forward_with_triton_backend` -> `lce_asc.py:601 efficient_entropy_forward` -> `:128 _get_npu_core_counts`.
@@ -47,9 +47,14 @@ SGLang server dies at launch, because SGLang resolves its device as `cuda`
 [145772176966](https://github.com/verl-project/verl/actions/runs/47551551561/job/145772176966),
 [146188068081](https://github.com/verl-project/verl/actions/runs/47682981966/job/146188068081)). That has its own
 fix, `ci-fix/sglang-npu-init-before-server-args`. Both are needed for the job to pass; they touch different files.
-This defect is still on `main` (`727af8a7`): #8978 moved the file without changing it, and #9009 later changed the
-rest of the file but left this guard as it was. The guard is the only code in `verl/` that reads Triton's driver
-selection, and `requirements-npu.txt` still pins `triton-ascend==3.2.2`.
+**On Dec 7 and Dec 8 it failed earlier still.** The image moved to the CANN 9.1.0 one (SGLang v0.5.20) and #9078 moved
+verl to SGLang 1.0.0 APIs, so the job now dies at import, before any engine is built:
+[146864555093](https://github.com/verl-project/verl/actions/runs/47886402831/job/146864555093) (2026-12-07 18:05 UTC,
+`main` `8fe1cc2a`), `ImportError: cannot import name 'admin_auth_headers' from 'sglang.srt.utils.auth'`. That is not
+addressed by either branch.
+This defect is still on `main` (`d8814ac5`): #8978 moved the file without changing it, and #9009 and #9106 later
+changed the rest of the file but left this guard as it was (lines 113-134). The guard is the only code in `verl/` that
+reads Triton's driver selection, and `requirements-npu.txt` still pins `triton-ascend==3.2.2`.
 
 ### Checklist Before Starting
 
@@ -58,7 +63,9 @@ selection, and `requirements-npu.txt` still pins `triton-ascend==3.2.2`.
   [is:open DriverConfig](https://github.com/verl-project/verl/issues?q=is%3Aopen+DriverConfig),
   [is:open lce_asc](https://github.com/verl-project/verl/issues?q=is%3Aopen+lce_asc).
   None touches this guard. #8378 and #8864 edit the pre-split single-file `linear_cross_entropy.py`. Not a duplicate.
-  (Searched again on 2026-12-05 and on 2026-12-07 for the guard, for `DriverConfig` and for `lce_asc`, with the same result.)
+  (Searched again on 2026-12-05 and on 2026-12-07 for the guard, for `DriverConfig` and for `lce_asc`, with the same
+  result. On 2026-12-08 the file lists of the 51 open PRs matching `nightly_ci_ascend`, `special_npu`, `unquant`,
+  `26032`, `nightly_ascend` or `ascend sglang` were read: none touches `lce_asc.py`.)
 - [x] Format the PR title as `[{modules}] {type}: {description}` (This will be checked by the CI)
   - `[hardware, training_utils] fix: accept the triton-ascend 3.2 driver config in the Ascend LCE kernel`
   - No API change, so no `[BREAKING]`.
@@ -76,6 +83,13 @@ commit the pytest file was **not** repeated. The guard was run on its own, witho
 layouts (6 pass; with `main`'s file the triton-ascend 3.2 case fails with the `AttributeError` above), and the `ruff`,
 `mypy`, `py_compile`, license, structure, import-boundary, device-API and PR-title lines below were repeated, as was
 the PR-description check on this text.
+
+On 2026-12-08 the branch was rebased onto `main` `d8814ac5` as `c9fcbf66`, again with an identical patch
+(`git range-diff` `=`). `lce_asc.py` had changed on `main` in between (#9106), everywhere but this guard. The pytest
+file was again **not** repeated. The guard was cut out with `ast` and run without torch against five stand-in layouts:
+all five pass on `c9fcbf66`; with `main`'s file the two triton-ascend 3.2 layouts raise the `AttributeError` above and
+the other three pass. On `c9fcbf66` the `ruff`, `mypy`, `py_compile`, license, device-API, import-boundary, structure,
+PR-title and PR-description lines were repeated.
 
 ```bash
 python -m pytest -q -p no:cacheprovider \
@@ -96,7 +110,7 @@ mypy <the same two files>                                                       
 python -m py_compile <the same two files>
 python tests/special_sanity/check_license.py --directories tests/utils/kernel/linear_cross_entropy
 python tests/special_sanity/validate_structure.py                                        # Tests folder structure looks good
-python tests/special_sanity/check_import_boundaries.py --directory ./verl               # passed across 319 files
+python tests/special_sanity/check_import_boundaries.py --directory ./verl               # passed across 323 files
 python tests/special_sanity/check_pr_title.py    # with PR_TITLE set to the title above: PR title is valid
 ```
 
@@ -108,8 +122,9 @@ these two files mypy only checks that they parse.
 `tests/**/test_*_on_cpu.py` pattern), and anything on NPU.
 
 **The NPU check is the nightly job itself:** `quick_start_qwen3_0_6b_fsdp2_sglang_ascend` in the 18:05 UTC wave of
-`.github/workflows/nightly_ascend.yml`. With the SGLang launch fixed too, it should get past the reference model's
-`compute_log_prob` and log `Training Progress: 100%|██████████| 1/1`.
+`.github/workflows/nightly_ascend.yml`. It cannot reach this code until verl `main` and the image agree on a SGLang
+version (the import failure described above) and the SGLang launch is fixed too. Then it should get past the reference
+model's `compute_log_prob` and log `Training Progress: 100%|██████████| 1/1`.
 
 **What this change does not establish.** It removes the crash at the driver guard and nothing else. The `lce_asc`
 kernels have only been seen to run on `triton 3.6.0` / `triton_ascend 3.6.0.post2` / `torch_npu 2.10.0.post7`.
@@ -122,14 +137,15 @@ or to run the SGLang nightly jobs with `actor_rollout_ref.model.use_fused_kernel
 9.1.0 image is not one: that image installs the same Triton pair (next paragraph). I did not prepare any of those:
 each would be a guess without a run to read.
 
-**The image is about to change.** On 2026-12-07 #8955 moved the CANN 9.1.0 SGLang image onto the `latest-sglang-a3-ubuntu`
-tag on Quay. From the next nightly that pulls it, this job runs on sglang `v0.5.20` and `torch_npu 2.10.0.post6`
-on Python 3.12, and nothing here was run on it. The Triton pair does not change. The image's build log shows
-`Collecting triton-ascend==3.2.2 (from -r requirements-npu.txt (line 23))` and `Collecting triton==3.5.0`, and its
-`pip list` reads `triton 3.5.0` / `triton_ascend 3.2.2`, because `Dockerfile.ascend.sglang_9.1.0_a3` installs this
-repository's `requirements-npu.txt`. So this `AttributeError` is expected there too (from the pin and the source;
-not run), and the guard this PR fixes is still wrong for the `triton-ascend==3.2.2` that `requirements-npu.txt`
-pins.
+**The image has changed, and nothing here was run on the new one.** #8955 moved the CANN 9.1.0 SGLang image onto the
+`latest-sglang-a3-ubuntu` tag on Quay on 2026-12-07, and the mirror the nightly pulls from served it by the 17:08 UTC
+wave. The 2026-12-07 18:05 UTC job prints CANN 9.1.0 and, from `pip list`: sglang 0.5.20, `torch_npu 2.10.0.post6`,
+`triton 3.5.0`, `triton_ascend 3.2.2`, on Python 3.12.13. The Triton pair did not change: the image's build log shows
+`Collecting triton-ascend==3.2.2 (from -r requirements-npu.txt (line 23))` and `Collecting triton==3.5.0`, because
+`Dockerfile.ascend.sglang_9.1.0_a3` installs this repository's `requirements-npu.txt`. So this `AttributeError` is
+expected there too (from the pin and the source; not run), and the guard this PR fixes is still wrong for the
+`triton-ascend==3.2.2` that `requirements-npu.txt` pins. The job has not reached this code on the new image: it dies
+at the import described above.
 
 ### API and Usage Example
 
