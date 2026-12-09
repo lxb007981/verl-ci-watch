@@ -129,8 +129,8 @@
     "job": "quick_start_qwen3_0_6b_fsdp2_sglang_ascend",
     "verdict": "DEPENDENCY",
     "firstSeen": "2026-12-08",
-    "lastSeen": "2026-12-08",
-    "count": 1,
+    "lastSeen": "2026-12-09",
+    "count": 2,
     "fixBranch": null,
     "note": "First seen 2026-12-08 (the 2026-12-07 18:05 UTC wave): `main` 8fe1cc2a, job 146864555093, run 47886402831, pod 10.0.1.188, driver 26.1.3, CANN 9.1.0 image (sglang 0.5.20, sgl_kernel_npu 2026.9.0, torch 2.10.0, torch_npu 2.10.0.post6, Python 3.12.13, triton 3.5.0 / triton_ascend 3.2.2, megatron-bridge 0.5.0). The trainer started 18:07:30 UTC with one step configured; the training step failed with exit code 1 at 18:09:40; no server was launched. All eight WorkerDict.actor_rollout_ref_init_model() tasks die in engine_workers.py:730 init_model -> rollout/base.py:160 get_rollout_class -> sglang_rollout.py:33 -> http_server_engine.py:62: `ImportError: cannot import name 'admin_auth_headers' from 'sglang.srt.utils.auth'` at http_server_engine.py:62. ROOT CAUSE, a SGLang version gap: #8955 (de8f154d) moved `latest-sglang-a3-ubuntu` to the CANN 9.1.0 image, which builds SGLang v0.5.20 (the mirror served it by the 17:08 UTC wave on Dec 7), and #9078 (4f35088d, merged 2026-12-07 05:45 UTC) adapted verl/workers/rollout/sglang to SGLang 1.0.0 and set pyproject.toml to sglang==1.0.0 (727af8a7 still had sglang==0.5.20, the version the image has). Read from the v0.5.20 tag, not executed: python/sglang/srt/utils/auth.py has neither admin_auth_headers nor bearer_auth_headers (seven other top-level names); entrypoints/http_server.py has no /begin_weight_update or /end_weight_update route, which sglang_rollout.py now calls around every update_weights and _update_weights_delta (ServerArgs in v0.5.20 does declare api_key and admin_api_key, moved to arg_groups/fields/serving.py:155,159). So the gap spans both the auth helpers and the weight-update session endpoints, and none can be exercised without an NPU. NO VERL BRANCH was prepared: a compat layer for 0.5.20 would reintroduce shims #9078 removed on purpose, and a blind image bump would replace a shared tag. FIX PATH: docker/ascend/Dockerfile.ascend.sglang_9.1.0_a3 (sglang v0.5.20, SGLANG_KERNEL_NPU_TAG 2026.9.0) has to move to SGLang v1.0.0 and a matching sgl-kernel-npu release. The newer sgl-kernel-npu releases (2026.11.0.post18, 2026.12.0.post2) ship only the sgl-kernel-npu zips, not the custom-ops and ops-transformer zips that Dockerfile also downloads, and their notes name no SGLang version. UPSTREAM: no open PR addresses it (issues and PRs searched for admin_auth_headers; file lists of the 51 open PRs matching nightly_ci_ascend, special_npu, unquant, 26032, nightly_ascend or ascend sglang read; #7483, #8387 and #8962 touch async_sglang_server.py for other purposes). #9078 itself was validated on GPU only and does not mention Ascend. The same signature is in quick_start_qwen3_0_6b_megatron_sglang_ascend; the 30B Megatron+SGLang job fails one import earlier on its script's own sed patch and will land here once that is fixed. See reports/2026-12-08.md."
   },
@@ -138,8 +138,8 @@
     "job": "quick_start_qwen3_0_6b_megatron_sglang_ascend",
     "verdict": "DEPENDENCY",
     "firstSeen": "2026-12-08",
-    "lastSeen": "2026-12-08",
-    "count": 1,
+    "lastSeen": "2026-12-09",
+    "count": 2,
     "fixBranch": null,
     "note": "First seen 2026-12-08 (the 2026-12-07 18:05 UTC wave): `main` 8fe1cc2a, job 146864555814, run 47886402831, pod 10.0.2.252, driver 25.5.1, CANN 9.1.0 image (sglang 0.5.20, megatron-core 0.18.0, megatron-bridge 0.5.0). The Megatron actor engine was built first on the eight ranks (`rank (1, 0): 187923968` at log line 1964, `rank (0, 1): 187924992` at log line 2562, repeated on seven ranks), which is the step that failed on the missing megatron.bridge module since 2026-09-30. Then all eight WorkerDict.actor_rollout_ref_init_model() tasks die at engine_workers.py:730 -> rollout/base.py:160 -> sglang_rollout.py:33 -> http_server_engine.py:62: `ImportError: cannot import name 'admin_auth_headers' from 'sglang.srt.utils.auth'` at http_server_engine.py:62. ROOT CAUSE, a SGLang version gap: #8955 (de8f154d) moved `latest-sglang-a3-ubuntu` to the CANN 9.1.0 image, which builds SGLang v0.5.20 (the mirror served it by the 17:08 UTC wave on Dec 7), and #9078 (4f35088d, merged 2026-12-07 05:45 UTC) adapted verl/workers/rollout/sglang to SGLang 1.0.0 and set pyproject.toml to sglang==1.0.0 (727af8a7 still had sglang==0.5.20, the version the image has). Read from the v0.5.20 tag, not executed: python/sglang/srt/utils/auth.py has neither admin_auth_headers nor bearer_auth_headers (seven other top-level names); entrypoints/http_server.py has no /begin_weight_update or /end_weight_update route, which sglang_rollout.py now calls around every update_weights and _update_weights_delta (ServerArgs in v0.5.20 does declare api_key and admin_api_key, moved to arg_groups/fields/serving.py:155,159). So the gap spans both the auth helpers and the weight-update session endpoints, and none can be exercised without an NPU. NO VERL BRANCH was prepared: a compat layer for 0.5.20 would reintroduce shims #9078 removed on purpose, and a blind image bump would replace a shared tag. FIX PATH: docker/ascend/Dockerfile.ascend.sglang_9.1.0_a3 (sglang v0.5.20, SGLANG_KERNEL_NPU_TAG 2026.9.0) has to move to SGLang v1.0.0 and a matching sgl-kernel-npu release. The newer sgl-kernel-npu releases (2026.11.0.post18, 2026.12.0.post2) ship only the sgl-kernel-npu zips, not the custom-ops and ops-transformer zips that Dockerfile also downloads, and their notes name no SGLang version. UPSTREAM: no open PR addresses it (issues and PRs searched for admin_auth_headers; file lists of the 51 open PRs matching nightly_ci_ascend, special_npu, unquant, 26032, nightly_ascend or ascend sglang read; #7483, #8387 and #8962 touch async_sglang_server.py for other purposes). #9078 itself was validated on GPU only and does not mention Ascend. Replaces megatron-bridge-missing-after-vanilla-mbridge-removal as this job's blocking failure. See reports/2026-12-08.md."
   },
@@ -147,9 +147,73 @@
     "job": "nightlyCI_grpo-qwen3-30b-megatron-sglang_ascend",
     "verdict": "VERL_BUG",
     "firstSeen": "2026-12-08",
-    "lastSeen": "2026-12-08",
-    "count": 1,
+    "lastSeen": "2026-12-09",
+    "count": 2,
     "fixBranch": "ci-fix/ascend-sglang-unquant-sed-guard",
     "note": "First seen 2026-12-08 (the 2026-12-07 17:08 UTC wave): `main` 8fe1cc2a, job 146824410532, run 47875060061, pod 10.0.4.172, driver 25.5.1, CANN 9.1.0 image (sglang 0.5.20, megatron-bridge 0.5.0). The trainer started 18:06:19 UTC with 15 steps configured; the Megatron actor engine was built on the 16 ranks (2206808064 parameters per rank, log lines 1991-2345); then all 16 WorkerDict.actor_rollout_ref_init_model() tasks die at engine_workers.py:730 init_model -> rollout/base.py:160 get_rollout_class -> sglang_rollout.py:25 -> sglang's import chain -> `/sglang/python/sglang/srt/layers/quantization/unquant.py`, line 320 `) -> torch.Tensor:` -> `SyntaxError: unmatched ')'` (log lines 6212-6231). GitHub records the training step as success (the script pipes the trainer into tee without pipefail); only the checking-script step fails, with `ValueError: 日志中无有效step`. ROOT CAUSE: lines 6-9 of tests/special_npu/nightly_ci_ascend/run_grpo_qwen3_30b_megatron_sglang_npu.sh are a temporary fix for sgl-project/sglang#26032 that comments out lines 314-318 of unquant.py BY LINE NUMBER and rewrites two call sites. That fits SGLang v0.5.10, where those lines are the `if _is_npu:` block. #8955 moved the image tag to the CANN 9.1.0 image (SGLang v0.5.20), where the block is gone and lines 314-318 are a blank line and the first four lines of the signature of `_bf16_gemm_dispatch_impl`; the closing paren on line 320 is left unmatched. The sed exits 0, so the damage is silent until the first import. By source v0.5.20 does not need the old workaround: unquant.py has no npu_format_cast and its NPU branch calls layer.w13_kernel.process_weights_after_loading; NPUUnquantMoEMethod only format-casts (no transpose) and applies with transposed=False. The upstream issue was closed by GitHub's stale bot on 2026-07-22, not by a fix. Whether weight updates work on v0.5.20 was not run. FIX BRANCH ci-fix/ascend-sglang-unquant-sed-guard (c6bcbb9d on main d8814ac5): the three edits run only if the block's last line is in the file, and the comment-out is addressed by content. Verified on CPU against the upstream v0.5.10 and v0.5.20 files: main's block reproduces the SyntaxError on v0.5.20; the branch leaves v0.5.20 untouched and is byte-identical to main on v0.5.10. NOT run on an NPU, and the job will not go green from it: the next failure is the SGLang 1.0.0 import gap (see the two importerror-cannot-import-name-admin-auth-headers entries). Replaces megatron-bridge-missing-after-vanilla-mbridge-removal as this job's blocking failure. See reports/2026-12-08.md."
+  },
+  "nightlyCI_grpo_qwen3_5_2b_fsdp_turbo_vllm_ascend::mlir-compilation-error-ub-overflow-efficient-entropy-mainloop-lce-asc": {
+    "job": "nightlyCI_grpo_qwen3_5_2b_fsdp_turbo_vllm_ascend",
+    "verdict": "VERL_BUG",
+    "firstSeen": "2026-12-09",
+    "lastSeen": "2026-12-09",
+    "count": 1,
+    "fixBranch": "ci-fix/ascend-lce-triton-mainloop-ub-overflow"
+  },
+  "nightlyCI_gspo-qwen3-8b-fsdp2-vllm_ascend::mlir-compilation-error-ub-overflow-efficient-entropy-mainloop-lce-asc": {
+    "job": "nightlyCI_gspo-qwen3-8b-fsdp2-vllm_ascend",
+    "verdict": "VERL_BUG",
+    "firstSeen": "2026-12-09",
+    "lastSeen": "2026-12-09",
+    "count": 1,
+    "fixBranch": "ci-fix/ascend-lce-triton-mainloop-ub-overflow"
+  },
+  "nightlyCI_grpo_qwen3_5_2b_fsdp2_vllm_ascend::mlir-compilation-error-ub-overflow-efficient-entropy-mainloop-lce-asc": {
+    "job": "nightlyCI_grpo_qwen3_5_2b_fsdp2_vllm_ascend",
+    "verdict": "VERL_BUG",
+    "firstSeen": "2026-12-09",
+    "lastSeen": "2026-12-09",
+    "count": 1,
+    "fixBranch": "ci-fix/ascend-lce-triton-mainloop-ub-overflow"
+  },
+  "quick_start_qwen3_0_6b_fsdp2_vllm_ascend::mlir-compilation-error-ub-overflow-efficient-entropy-mainloop-lce-asc": {
+    "job": "quick_start_qwen3_0_6b_fsdp2_vllm_ascend",
+    "verdict": "VERL_BUG",
+    "firstSeen": "2026-12-09",
+    "lastSeen": "2026-12-09",
+    "count": 1,
+    "fixBranch": "ci-fix/ascend-lce-triton-mainloop-ub-overflow"
+  },
+  "nightlyCI_gspo-qwen3-30b-megatron-vllm_ascend::mlir-compilation-error-ub-overflow-efficient-entropy-mainloop-lce-asc": {
+    "job": "nightlyCI_gspo-qwen3-30b-megatron-vllm_ascend",
+    "verdict": "VERL_BUG",
+    "firstSeen": "2026-12-09",
+    "lastSeen": "2026-12-09",
+    "count": 1,
+    "fixBranch": "ci-fix/ascend-lce-triton-mainloop-ub-overflow"
+  },
+  "quick_start_qwen3_0_6b_megatron_vllm_ascend::mlir-compilation-error-ub-overflow-efficient-entropy-mainloop-lce-asc": {
+    "job": "quick_start_qwen3_0_6b_megatron_vllm_ascend",
+    "verdict": "VERL_BUG",
+    "firstSeen": "2026-12-09",
+    "lastSeen": "2026-12-09",
+    "count": 1,
+    "fixBranch": "ci-fix/ascend-lce-triton-mainloop-ub-overflow"
+  },
+  "nightlyCI_ppo-qwen3-8b-fsdp-vllm_ascend::mlir-compilation-error-ub-overflow-efficient-entropy-mainloop-lce-asc": {
+    "job": "nightlyCI_ppo-qwen3-8b-fsdp-vllm_ascend",
+    "verdict": "VERL_BUG",
+    "firstSeen": "2026-12-09",
+    "lastSeen": "2026-12-09",
+    "count": 1,
+    "fixBranch": "ci-fix/ascend-lce-triton-mainloop-ub-overflow"
+  },
+  "nightlyCI_grpo_qwen3_vl_8b_Instruct_fsdp2_vllm_ascend::mlir-compilation-error-ub-overflow-efficient-entropy-mainloop-lce-asc": {
+    "job": "nightlyCI_grpo_qwen3_vl_8b_Instruct_fsdp2_vllm_ascend",
+    "verdict": "VERL_BUG",
+    "firstSeen": "2026-12-09",
+    "lastSeen": "2026-12-09",
+    "count": 1,
+    "fixBranch": "ci-fix/ascend-lce-triton-mainloop-ub-overflow"
   }
 }
