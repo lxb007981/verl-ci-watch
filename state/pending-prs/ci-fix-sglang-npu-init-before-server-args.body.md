@@ -1,5 +1,10 @@
 > Branch auto-prepared by the nightly Ascend CI triage (log analysis only,
 > no NPU validation). PR to be opened by a human after review.
+>
+> **ON HOLD since 2026-12-10 — do not open a PR from this branch while #9153 is open.** The
+> image now has SGLang 1.0.0 and the job fails on the same root cause with a new symptom
+> (`SGLang only supports sm75 and above.`). #9153 fixes that by defaulting `device` to `npu`.
+> The description below was written against SGLang v0.5.10 and was not updated for v1.0.0.
 
 ### What does this PR do?
 

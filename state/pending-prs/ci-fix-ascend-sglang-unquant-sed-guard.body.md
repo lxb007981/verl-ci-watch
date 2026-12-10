@@ -1,5 +1,10 @@
 > Branch auto-prepared by the nightly Ascend CI triage (log analysis only,
 > no NPU validation). PR to be opened by a human after review.
+>
+> **Note 2026-12-10: written against SGLang v0.5.10 / v0.5.20. The nightly image now has v1.0.0 (#9134), where
+> the script's `sed` patterns match nothing and the `SyntaxError` did not recur. The job now fails earlier, in
+> `ServerArgs(**args)`, which `ci-fix/ascend-sglang-drop-enable-dp-attention` covers. Read the audit record
+> before deciding whether this PR is still wanted.**
 
 ### What does this PR do?
 

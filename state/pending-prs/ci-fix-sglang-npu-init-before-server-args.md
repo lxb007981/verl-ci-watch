@@ -1,5 +1,29 @@
 # Pending fix branch — ci-fix/sglang-npu-init-before-server-args
 
+> **STATUS 2026-12-10: not rebased, not pushed. The same root cause is back on the SGLang 1.0.0 image, with a new
+> symptom, and an open upstream PR fixes it. Do not open a PR from this branch while #9153 is open.**
+> - #9134 (`24385f9d`) put SGLang 1.0.0 into both Ascend SGLang images; the 2026-12-09 waves were the first on it.
+>   The `admin_auth_headers` import error is gone. Both quick-start SGLang jobs now die in every scheduler's
+>   `load_model` with `RuntimeError: SGLang only supports sm75 and above.`:
+>   [148537794914](https://github.com/verl-project/verl/actions/runs/48369580116/job/148537794914),
+>   [148537794930](https://github.com/verl-project/verl/actions/runs/48369580116/job/148537794930).
+> - Same mechanism as this record describes, read tonight from the `v1.0.0` sources through the GitHub API:
+>   `Engine._launch_subprocesses` calls `server_args.resolve_once()` in the server actor. With `device` unset,
+>   `handle_missing_default_values` (`arg_groups/serving_hook.py`) calls `get_device()` (`utils/device.py`), which
+>   answers `cuda` whenever `torch.cuda.is_available()` is true, before it asks `is_npu()`. The failure itself shows
+>   that SGLang's `init_npu_backend()` had not run in the actor before that point; consistent with it,
+>   `scheduler.py` and `tp_worker.py` at `v1.0.0` import `model_runner` lazily, as before. I did not trace the
+>   actor's full import closure. In the scheduler, `model_runner.py:1382` calls `maybe_downgrade_dtype_for_legacy_gpu` under
+>   `if self.device == "cuda":`, and `torch.cuda.get_device_capability()` there is the `(0, 0)` that
+>   `init_npu_backend()` mocks, so the `sm75` check raises.
+> - **#9153 (open since 2026-12-10 06:59 UTC, by the author of #9134) fixes it differently**: on NPU it sets
+>   `engine_kwargs["device"] = "npu"` when unset, and defaults `attention_backend` to `ascend`. Its description
+>   reports a local replay on two groups of 8 A3 NPUs with a local #9134 image; hosted Actions are unverified.
+> - If #9153 merges, this branch is superseded and can be deleted with its two files. If it is closed without
+>   merging, rebase this branch onto `main` and re-verify it against SGLang `v1.0.0`.
+> - The branch stays on the fork at `2fbeb85a` (on `d8814ac5`). It was not rebased on 2026-12-09 or 2026-12-10 and
+>   has not been run anywhere.
+
 > **STATUS 2026-12-08: rebased and force-pushed with lease. The signature was not reached: the job now dies earlier, at an import that needs SGLang 1.0.0.**
 > - Commit `2fbeb85a` on `main` `d8814ac5` (was `75242ac8` on `727af8a7`). The source block is unchanged and sits right
 >   before `ServerArgs(**args)`. The rebase crossed #9078, which reworked `launch_server`; the test's stand-ins were

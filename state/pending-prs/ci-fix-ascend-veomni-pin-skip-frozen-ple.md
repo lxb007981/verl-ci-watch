@@ -1,5 +1,15 @@
 # Pending fix branch — ci-fix/ascend-veomni-pin-skip-frozen-ple
 
+> **STATUS 2026-12-10: rebased and force-pushed with lease; the job is green, and the script on `main` still lacks `pipefail`.**
+> - Commit `770ed326` on `main` `8ab98b9b` (was `7fd15231` on `d8814ac5`), identical patch (`git range-diff` `=`). The
+>   script was not touched on `main` in between. No PR was opened.
+> - Not rebased on 2026-12-09 (that run hit its time budget).
+> - The job concluded `success` on the 2026-12-09 19:08 UTC wave:
+>   [148583636852](https://github.com/verl-project/verl/actions/runs/48382389017/job/148583636852). That is GitHub's
+>   conclusion only; its log was not collected tonight and was not read.
+> - Re-run tonight on `770ed326`, a runner without torch or pytest: `bash -n` on the script, clean. The stub-trainer
+>   exit-status table was **not** repeated; the 2026-12-08 result stands for `7fd15231`, and the patch is identical.
+
 > **STATUS 2026-12-08: rebased and force-pushed with lease; the job is healthy for the seventh night, and the script on `main` still lacks `pipefail`.**
 > - Commit `7fd15231` on `main` `d8814ac5` (was `45d92c7c` on `727af8a7`), identical patch (`git range-diff` `=`). The
 >   script was not touched on `main` in between. No PR was opened.
@@ -39,7 +49,7 @@
 >   one-line change. Keep it, fold it into a broader change to the nightly scripts, or drop it — the
 >   reviewer's call. The same gap is why this job could pass green for four nights while crashing.
 
-- **Branch:** `ci-fix/ascend-veomni-pin-skip-frozen-ple` (one commit, `7fd15231`, on `origin/main` `d8814ac5`)
+- **Branch:** `ci-fix/ascend-veomni-pin-skip-frozen-ple` (one commit, `770ed326`, on `origin/main` `8ab98b9b`)
 - **Fork branch URL:** https://github.com/lxb007981/verl/tree/ci-fix/ascend-veomni-pin-skip-frozen-ple
 - **Compare link:** https://github.com/verl-project/verl/compare/main...lxb007981:ci-fix/ascend-veomni-pin-skip-frozen-ple
 - **PR body to reuse:** `state/pending-prs/ci-fix-ascend-veomni-pin-skip-frozen-ple.body.md` (no PR opened; rewritten on 2026-12-01, rebases noted 2026-12-03, 2026-12-04 and 2026-12-05)
@@ -64,6 +74,10 @@
   on line 1 and the `tee` pipe on line 137. `bash -n` clean on `7fd15231`; the exit-status check gives the same result
   (see the last section). The job trained 15/15 on Dec 7 (job 146909092932, run 47898980596, pod `10.0.11.31`, driver
   `26.0.rc3`, VeOmni `3336c403`, 18:02 of training, no traceback). No PR exists from the branch.
+- **Rebased 2026-12-10** onto `8ab98b9b` and pushed with `--force-with-lease`: `7fd15231` -> `770ed326`, identical
+  patch (`git range-diff` `=`). The script was not touched on `main` in between. `bash -n` clean on `770ed326`. The
+  exit-status check and the open-PR search were not repeated. The job concluded `success` on Dec 9 (job
+  148583636852, run 48382389017); its log was not read. No PR exists from the branch.
 - **PR title:** `[ci] fix: propagate the trainer exit status in the VeOmni Ascend nightly script`
   (the earlier title named the pin alignment too; that part is upstream)
 - **Prepared:** 2026-11-29 (commits `8b1d680a` and `6e43a37e` on `22a8903a`); **rebased 2026-11-30** onto `1b0ab73b`

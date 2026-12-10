@@ -1,6 +1,10 @@
 > Branch auto-prepared by the nightly Ascend CI triage (log analysis only,
 > no NPU validation). PR to be opened by a human after review.
 >
+> **SUPERSEDED on 2026-12-10 — do not open a PR from this branch or with this body.** Upstream #9146
+> (`6b7718cb`, merged 2026-12-09 10:52 UTC) fixed the same defect in the same file with a different
+> implementation, and the 2026-12-09 nightly waves ran without the UB overflow.
+>
 > **Status: UNVERIFIED candidate.** The change was never compiled, let alone run, on any Ascend
 > device (the triage has no NPU and no triton-ascend compiler). It passed `python -m py_compile`
 > only. Do not open this PR until it has been compiled and run once on an A3 (`Ascend910_9362`)

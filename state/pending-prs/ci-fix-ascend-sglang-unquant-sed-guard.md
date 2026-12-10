@@ -1,5 +1,22 @@
 # Pending fix branch — ci-fix/ascend-sglang-unquant-sed-guard
 
+> **STATUS 2026-12-10: not rebased, not pushed. The signature was not reached, and on the new image it no longer
+> looks reachable. The job fails one step later, on a different defect with its own branch.**
+> - #9134 (`24385f9d`) moved the SGLang image to v1.0.0. The 2026-12-09 waves were the first on it
+>   ([148496042399](https://github.com/verl-project/verl/actions/runs/48357887956/job/148496042399)). The script's
+>   `sed` block ran there (log lines 663-666) and no `SyntaxError` followed; the job died in
+>   `ServerArgs(**args)` on `TypeError: Unexpected keyword argument 'enable_dp_attention'`.
+> - Read tonight from the `v1.0.0` `unquant.py` through the GitHub API, not executed: the two substitution patterns
+>   (`weight=[layer.w13_weight]`, `weight=[layer.w2_weight]`) match nothing, and the line-number comment-out
+>   `314,318` lands on five whole rows of `_BF16_SPLITK_TUNED_TACTICS`, a bf16 GEMM tuning table on the ROCm
+>   gfx95/gfx115 path. Commenting out dict rows is syntactically harmless. So on this image `main`'s block is a
+>   no-op for NPU and this branch's guard would take its `else` branch.
+> - The new failure is covered by `ci-fix/ascend-sglang-drop-enable-dp-attention` (same script, line 184).
+> - This branch stays on the fork at `c6bcbb9d` (on `d8814ac5`); it was not rebased on 2026-12-09 or 2026-12-10.
+>   For the human: on the 1.0.0 image the smaller change named in the body (delete the five-line block) is probably
+>   the better PR. Whether #26032 needs a workaround on v1.0.0 is still not established; no verl job has run a
+>   weight update on it.
+
 > **STATUS 2026-12-08: prepared and pushed. Not run on an NPU. No PR was opened.**
 > - Commit `c6bcbb9d` on `origin/main` `d8814ac5`, one commit, one file: ten lines added, three removed.
 > - The job fails on `main` for a second reason that this branch does not address: verl `main` needs SGLang 1.0.0

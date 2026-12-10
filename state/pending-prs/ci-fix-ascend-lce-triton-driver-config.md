@@ -1,5 +1,17 @@
 # Pending fix branch — ci-fix/ascend-lce-triton-driver-config
 
+> **STATUS 2026-12-10: rebased and force-pushed with lease; the defect is still on `main`, still not observed.**
+> - Commit `e4bae91f` on `main` `8ab98b9b` (was `c9fcbf66` on `d8814ac5`), identical patch (`git range-diff` `=`). #9146
+>   (`6b7718cb`) rewrote `lce_asc.py` in between and left this guard as it was (`main` lines 113-124). No PR was opened.
+> - Not rebased on 2026-12-09 (that run hit its time budget).
+> - The job again fails earlier, in the SGLang scheduler:
+>   [148537794914](https://github.com/verl-project/verl/actions/runs/48369580116/job/148537794914). The image now has
+>   SGLang 1.0.0 (#9134); the server resolves `device` to `cuda` and every scheduler dies in `load_model` with
+>   `SGLang only supports sm75 and above.` Open #9153 fixes that. This guard was not reached.
+> - Re-run tonight on `e4bae91f`, a runner without torch, pytest, `ruff` or `mypy`: `py_compile` on both files, clean.
+>   The stand-in guard run, the linters and the pytest file were **not** repeated; the 2026-12-08 results stand for
+>   `c9fcbf66`, and the patch is byte-identical.
+
 > **STATUS 2026-12-08: rebased and force-pushed with lease; the defect is still on `main`, still not observed (fifth night).**
 > - Commit `c9fcbf66` on `main` `d8814ac5` (was `024ed2ea` on `727af8a7`), identical patch (`git range-diff` `=`). #9106
 >   rewrote most of `lce_asc.py` on `main` in between and left this guard as it was (lines 113-134). No PR was opened.
@@ -59,14 +71,14 @@
 >   `ci-fix/sglang-npu-init-before-server-args`. Both branches are needed for the job to go green; they touch
 >   different files. This one was not observed tonight: the "second night" evidence below is from Dec 2.
 
-- **Branch:** `ci-fix/ascend-lce-triton-driver-config` (one commit, `c9fcbf66`, on `origin/main` `d8814ac5`)
+- **Branch:** `ci-fix/ascend-lce-triton-driver-config` (one commit, `e4bae91f`, on `origin/main` `8ab98b9b`)
 - **Fork branch URL:** https://github.com/lxb007981/verl/tree/ci-fix/ascend-lce-triton-driver-config
 - **Compare link:** https://github.com/verl-project/verl/compare/main...lxb007981:ci-fix/ascend-lce-triton-driver-config
 - **PR body to reuse:** `state/pending-prs/ci-fix-ascend-lce-triton-driver-config.body.md` (no PR opened; rewritten on 2026-12-04 for the new paths)
 - **PR title:** `[hardware, training_utils] fix: accept the triton-ascend 3.2 driver config in the Ascend LCE kernel`
 - **Prepared:** 2026-12-03 (commit `1db47abe` on `45251090`); **rebased 2026-12-04** onto `67507893` (`69a61625`);
   **rebased 2026-12-05** onto `acaee214` (`562baac9`); **rebased 2026-12-07** onto `727af8a7` (`024ed2ea`);
-  **rebased 2026-12-08** onto `d8814ac5` (`c9fcbf66`)
+  **rebased 2026-12-08** onto `d8814ac5` (`c9fcbf66`); **rebased 2026-12-10** onto `8ab98b9b` (`e4bae91f`)
 - **Not run on NPU.** Validation is log analysis plus the CPU checks listed below.
 
 ## Target job / run
