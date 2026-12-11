@@ -1,17 +1,21 @@
 # Pending fix branch — ci-fix/ascend-sglang-drop-enable-dp-attention
 
-> **STATUS 2026-12-10: prepared and pushed. Not run on an NPU. No PR was opened.**
-> - Commit `0d5d88c2` on `origin/main` `8ab98b9b`, one commit, two files: two lines removed.
+> **STATUS 2026-12-11: rebased and re-pushed, second failing night. Not run on an NPU. No PR was opened.**
+> - Commit `a508ac86` on `origin/main` `bb7ae42a` (was `0d5d88c2` on `8ab98b9b`). One commit, two files, two lines
+>   removed; `git range-diff` against the old commit reports an identical patch.
+> - Failed again in the 2026-12-10 17:09 UTC wave: run 48601127200, job 149347604020, `main` `9326c6ee`, same
+>   traceback at the same line. Both scripts are unchanged on `main` since.
 > - The job will still fail after this change alone. The next blocker is the SGLang device resolution that #9153
->   (open) fixes: `RuntimeError: SGLang only supports sm75 and above.` That is an expectation from the shared code
->   path, not an observation on this job.
+>   (still open on 2026-12-11) fixes: `RuntimeError: SGLang only supports sm75 and above.` That is an expectation
+>   from the shared code path, not an observation on this job.
 
-- **Branch:** `ci-fix/ascend-sglang-drop-enable-dp-attention` (one commit, `0d5d88c2`, on `origin/main` `8ab98b9b`)
+- **Branch:** `ci-fix/ascend-sglang-drop-enable-dp-attention` (one commit, `a508ac86`, on `origin/main` `bb7ae42a`)
 - **Fork branch URL:** https://github.com/lxb007981/verl/tree/ci-fix/ascend-sglang-drop-enable-dp-attention
 - **Compare link:** https://github.com/verl-project/verl/compare/main...lxb007981:ci-fix/ascend-sglang-drop-enable-dp-attention
 - **PR body to reuse:** `state/pending-prs/ci-fix-ascend-sglang-drop-enable-dp-attention.body.md` (no PR opened)
 - **PR title:** `[ci] fix: drop SGLang's removed enable_dp_attention flag from the Ascend Megatron+SGLang scripts`
 - **Prepared:** 2026-12-10 (covering the 2026-12-09 17:08 / 18:05 / 19:08 UTC waves)
+- **Re-pushed:** 2026-12-11 (covering the 2026-12-10 17:09 / 18:05 / 19:10 UTC waves), `git push --force-with-lease`
 - **Not run on NPU.** Validation is log analysis plus the CPU checks below.
 - **Verdict of the failure:** `VERL_BUG` in verl CI scripts.
 
@@ -22,6 +26,9 @@
 - **Failing:** run 48357887956, job 148496042399 (2026-12-09 17:08 UTC, `main` `24385f9d`, pod `10.0.3.38`, driver
   `26.1.3`) — https://github.com/verl-project/verl/actions/runs/48357887956/job/148496042399
 - Log: `data/2026-12-10/logs/r48357887956_148496042399_nightlyCI_grpo-qwen3-30b-megatron-sglang_ascend.log`
+- **Failing again:** run 48601127200, job 149347604020 (2026-12-10 17:09 UTC, `main` `9326c6ee`, pod `10.0.1.60`, driver
+  `26.0.rc3`, CANN 9.1.0) — https://github.com/verl-project/verl/actions/runs/48601127200/job/149347604020
+- Log: `data/2026-12-11/logs/r48601127200_149347604020_nightlyCI_grpo-qwen3-30b-megatron-sglang_ascend.log`
 
 ## Signature
 
@@ -65,7 +72,29 @@ TypeError: Unexpected keyword argument 'enable_dp_attention'
 - The `sed` block at the top of the script ran at log:663-666 and no `SyntaxError` followed: on SGLang 1.0.0 its
   targets are gone (see the sed-guard record).
 
-## Checks run (CPU runner, 2026-12-10, commit `0d5d88c2`)
+Second night, 2026-12-10 17:09 UTC wave (job 149347604020):
+
+- Same overrides, the argument still among them (log:5550).
+- Same traceback (log:5564-5620): `async_sglang_server.py:464`, `TypeError: Unexpected keyword argument
+  'enable_dp_attention'`. `RayTaskError(TypeError)` for `SGLangHttpServer.launch_server()` (pid 30385,
+  ip 10.0.1.60), then for `LLMServerManager.init_hybrid_pool()`.
+- No step ran; `check_npu.py` fails with `ValueError: 日志中无有效step` (log:5686), exit code 1 (log:5717). The job
+  lasted 6 min 34 s (17:16:38 to 17:23:12 UTC).
+- The `sed` block ran again at log:664-666 without a `SyntaxError`.
+
+## Checks run (CPU runner)
+
+2026-12-11, on the rebased commit `a508ac86` (`main` `bb7ae42a`):
+
+```bash
+git range-diff 8ab98b9b..lxb/<branch> origin/main..HEAD   # 0d5d88c2 = a508ac86 (identical patch)
+bash -n tests/special_npu/nightly_ci_ascend/run_grpo_qwen3_30b_megatron_sglang_npu.sh   # clean
+bash -n examples/ascend_extras/grpo_trainer/run_qwen3_30b_a3b_megatron.sh              # clean
+python tests/special_sanity/check_pr_title.py        # PR_TITLE set to the title above: valid
+git grep -n enable_dp_attention                     # two docs only (en/zh Ascend quick_start.rst)
+```
+
+2026-12-10, on `0d5d88c2` (the same patch):
 
 ```bash
 bash -n tests/special_npu/nightly_ci_ascend/run_grpo_qwen3_30b_megatron_sglang_npu.sh   # clean
@@ -92,6 +121,23 @@ Hydra parsing of the edited `ROLLOUT_CONFIG` block, anything on an NPU.
   attention-backend defaults) and `e2e_ppo_trainer_megatron_sglang_ascend.yml`. It does not remove the argument.
 - File lists of the six open PRs that match `nightly_ci_ascend` (#9028, #8068, #9155, #8670, #8328, #8057), read with
   `gh pr view --json files`: none changes either script.
+
+Re-checked 2026-12-11:
+
+- `gh search prs --repo verl-project/verl "enable_dp_attention"`: #7784 is still the only open hit. The other results
+  are closed or merged (#8871, #8846, #8850, #6337, #6899, #4645).
+- `gh search issues --repo verl-project/verl "enable_dp_attention"`: one open hit, #1611 (May 2025, a CUDA illegal
+  memory access in the SGLang async rollout), unrelated.
+- #9153 is still open (not a draft, last updated 2026-12-10 12:26 UTC, head `b76e2624`). Its diff was read today: in
+  `launch_server` it sets `engine_kwargs["device"] = "npu"` when unset on NPU and defaults `attention_backend` to
+  `ascend`. It does not filter unknown keys before `ServerArgs(**args)`, so it does not cover this fix.
+- New since 2026-12-10: #9189 (open, opened 2026-12-11 07:31 UTC, same author as #9153) adds
+  `tests/special_npu/quick_start/run_qwen3_5_2b_megatron_sglang_ascend.sh` and edits
+  `.github/workflows/nightly_ascend.yml` to run that case in the Megatron+SGLang quick-start job. It does not touch
+  either script of this branch.
+- Both lines are still on `origin/main` `bb7ae42a` (`run_grpo_qwen3_30b_megatron_sglang_npu.sh:184`,
+  `run_qwen3_30b_a3b_megatron.sh:176`), and `tests/special_npu/nightly_ci_ascend/` has no change between `24385f9d`
+  and `bb7ae42a`.
 
 ## Not addressed
 
