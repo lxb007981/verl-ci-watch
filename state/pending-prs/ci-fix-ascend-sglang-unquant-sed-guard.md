@@ -1,5 +1,11 @@
 # Pending fix branch — ci-fix/ascend-sglang-unquant-sed-guard
 
+> **STATUS 2026-12-12: on hold / superseded-in-flight, not rebased, not pushed.**
+> - Open upstream PR [#9189](https://github.com/verl-project/verl/pull/9189) (updated 2026-12-11 12:40 UTC, head
+>   `eb71217c`) deletes the five-line `sed` block from `run_grpo_qwen3_30b_megatron_sglang_npu.sh` altogether and reports
+>   15/15 DAPO steps passing all five A3 baseline checks on 16 NPUs without it.
+> - Do not open a PR from this branch; delete it with its two files once #9189 merges.
+
 > **STATUS 2026-12-10: not rebased, not pushed. The signature was not reached, and on the new image it no longer
 > looks reachable. The job fails one step later, on a different defect with its own branch.**
 > - #9134 (`24385f9d`) moved the SGLang image to v1.0.0. The 2026-12-09 waves were the first on it

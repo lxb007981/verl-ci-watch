@@ -1,5 +1,24 @@
 # Pending fix branch — ci-fix/ascend-sglang-drop-enable-dp-attention
 
+> **STATUS 2026-12-12: on hold, not rebased, not pushed. Open upstream PR #9189 now fixes this failure in the nightly
+> script (with 16-NPU validation). Do not open a PR from this branch while #9189 is open.**
+> - `origin/main` did not move since 2026-12-11 (still `bb7ae42a`), so the branch stays on the fork at `a508ac86`.
+> - Failed a third night in the 2026-12-11 17:09 UTC wave: run
+>   [48833035618](https://github.com/verl-project/verl/actions/runs/48833035618), job
+>   [150152276716](https://github.com/verl-project/verl/actions/runs/48833035618/job/150152276716), `main` `bb7ae42a`,
+>   pod `10.0.2.173`, driver `26.1.3`, CANN 9.1.0, sglang 1.0.0: same `TypeError: Unexpected keyword argument
+>   'enable_dp_attention'` at `async_sglang_server.py:464` (log lines 5545, 5555-5611), then `check_npu.py`
+>   `ValueError: 日志中无有效step` (log lines 5671-5708).
+> - **Upstream PR [#9189](https://github.com/verl-project/verl/pull/9189)** (updated 2026-12-11 12:40 UTC, head
+>   `eb71217c`, not a draft) expanded to restore all three Ascend SGLang nightly scripts. In
+>   `tests/special_npu/nightly_ci_ascend/run_grpo_qwen3_30b_megatron_sglang_npu.sh`, it drops
+>   `+actor_rollout_ref.rollout.engine_kwargs.sglang.enable_dp_attention=False`, deletes the obsolete `sed` block, adds
+>   `set -exo pipefail`, sets `device=npu`, and sets `use_fused_kernels=False`. Its author reports all 15 DAPO steps
+>   passing all five checks against the existing A3 baseline on 16 NPUs.
+> - One file in this branch is not covered by #9189: `examples/ascend_extras/grpo_trainer/run_qwen3_30b_a3b_megatron.sh:176`
+>   still carries `enable_dp_attention=False`. If #9189 merges, delete this branch (or trim it to the example script only
+>   if a human wants that standalone cleanup). If #9189 is closed without merging, un-hold and rebase this branch.
+
 > **STATUS 2026-12-11: rebased and re-pushed, second failing night. Not run on an NPU. No PR was opened.**
 > - Commit `a508ac86` on `origin/main` `bb7ae42a` (was `0d5d88c2` on `8ab98b9b`). One commit, two files, two lines
 >   removed; `git range-diff` against the old commit reports an identical patch.

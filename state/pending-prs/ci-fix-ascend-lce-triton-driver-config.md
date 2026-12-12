@@ -1,5 +1,17 @@
 # Pending fix branch — ci-fix/ascend-lce-triton-driver-config
 
+> **STATUS 2026-12-12: unchanged (not rebased, not pushed). Confirmed on real A3 NPUs by upstream #9189's author;
+> `lce_asc.py:115` is still unfixed on `main`.**
+> - The job still dies earlier on `sm75` ([150189448206](https://github.com/verl-project/verl/actions/runs/48843484404/job/150189448206)),
+>   so this guard was not reached in nightly CI.
+> - In [#9189](https://github.com/verl-project/verl/pull/9189) (updated 2026-12-11 12:40 UTC), the author reports that
+>   with #9153 alone both 0.6B SGLang jobs passed rollout init and then failed in fused linear cross-entropy accessing
+>   Triton's `DriverConfig._active` in the CI image. #9189 works around it in the three SGLang nightly scripts by adding
+>   `actor_rollout_ref.model.use_fused_kernels=False`.
+> - No open PR touches `verl/workers/kernel/linear_cross_entropy/triton/lce_asc.py`, where line 115 on `origin/main`
+>   `bb7ae42a` still reads `_triton_driver._active` outside `try`. This branch (`e4bae91f`) therefore stays relevant as
+>   the underlying fix in `lce_asc.py` so `use_fused_kernels=True` works on CANN 9.1.0 / `triton 3.5.0`.
+
 > **STATUS 2026-12-10: rebased and force-pushed with lease; the defect is still on `main`, still not observed.**
 > - Commit `e4bae91f` on `main` `8ab98b9b` (was `c9fcbf66` on `d8814ac5`), identical patch (`git range-diff` `=`). #9146
 >   (`6b7718cb`) rewrote `lce_asc.py` in between and left this guard as it was (`main` lines 113-124). No PR was opened.
