@@ -1,5 +1,25 @@
 # Pending fix branch — ci-fix/ascend-sglang-drop-enable-dp-attention
 
+> **STATUS 2026-12-14: on hold, not rebased, not pushed. Still failing, day 5. Open upstream PR #9189 still fixes this
+> in the nightly script. Do not open a PR from this branch while #9189 is open.**
+> - Failed a fifth night in the 2026-12-13 17:08 UTC wave: run
+>   [49138466646](https://github.com/verl-project/verl/actions/runs/49138466646), job
+>   [151157612124](https://github.com/verl-project/verl/actions/runs/49138466646/job/151157612124), `main` `9cd40aac`,
+>   pod `10.0.1.86`, driver `26.1.3`, CANN 9.1.0, sglang 1.0.0: same `TypeError: Unexpected keyword argument
+>   'enable_dp_attention'`, now at `async_sglang_server.py:471` (moved from 464 by #9153; log lines 5557-5613), then
+>   `check_npu.py` `ValueError: 日志中无有效step` (log lines 5672-5709).
+> - **Upstream PR [#9189](https://github.com/verl-project/verl/pull/9189)** (updated 2026-12-14 07:11 UTC, head
+>   `b82c3471`, not a draft, still open; `cla-assistant` reports the CLA as not signed since 07:00 UTC) keeps dropping
+>   `+actor_rollout_ref.rollout.engine_kwargs.sglang.enable_dp_attention=False` from the script.
+> - `origin/main` moved to `10a69d39` after the waves; the branch stays on the fork at `a508ac86` (on `bb7ae42a`).
+> - After #9189 lands, expect this job to hit the same `DriverConfig._active` crash as the two quick-start SGLang jobs
+>   unless `use_fused_kernels=False` is kept: the script's resolved config has `use_fused_kernels: True`. #9189 sets it
+>   to False; [`ci-fix/ascend-lce-triton-driver-config`](https://github.com/lxb007981/verl/tree/ci-fix/ascend-lce-triton-driver-config)
+>   fixes the underlying guard.
+> - One file in this branch is still not covered by #9189: `examples/ascend_extras/grpo_trainer/run_qwen3_30b_a3b_megatron.sh:176`
+>   still carries `enable_dp_attention=False`. If #9189 merges, delete this branch (or trim it to the example script only
+>   if a human wants that standalone cleanup). If #9189 is closed without merging, un-hold and rebase this branch.
+
 > **STATUS 2026-12-12: on hold, not rebased, not pushed. Open upstream PR #9189 now fixes this failure in the nightly
 > script (with 16-NPU validation). Do not open a PR from this branch while #9189 is open.**
 > - `origin/main` did not move since 2026-12-11 (still `bb7ae42a`), so the branch stays on the fork at `a508ac86`.

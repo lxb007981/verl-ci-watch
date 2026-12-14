@@ -1,5 +1,13 @@
 # Pending fix branch — ci-fix/ascend-sglang-unquant-sed-guard
 
+> **STATUS 2026-12-14: unchanged (on hold / superseded-in-flight, not rebased, not pushed).**
+> - The `sed` block again ran without a `SyntaxError` in the 2026-12-13 17:08 UTC wave
+>   ([151157612124](https://github.com/verl-project/verl/actions/runs/49138466646/job/151157612124), log lines 664-666,
+>   `main` `9cd40aac`). The job still fails one step later, on `enable_dp_attention`
+>   (see `ci-fix/ascend-sglang-drop-enable-dp-attention`).
+> - [#9189](https://github.com/verl-project/verl/pull/9189) is still open (updated 2026-12-14 07:11 UTC, head
+>   `b82c3471`) and still deletes the `sed` block. The branch stays on the fork at `c6bcbb9d`.
+
 > **STATUS 2026-12-12: on hold / superseded-in-flight, not rebased, not pushed.**
 > - Open upstream PR [#9189](https://github.com/verl-project/verl/pull/9189) (updated 2026-12-11 12:40 UTC, head
 >   `eb71217c`) deletes the five-line `sed` block from `run_grpo_qwen3_30b_megatron_sglang_npu.sh` altogether and reports

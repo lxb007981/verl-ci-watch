@@ -1,5 +1,9 @@
 # Pending fix branch — ci-fix/sglang-npu-init-before-server-args
 
+> **STATUS 2026-12-14: SUPERSEDED by upstream [#9153](https://github.com/verl-project/verl/pull/9153) (`5cae9ee9`, merged 2026-12-13 13:17 UTC). Do not open a PR; safe for human deletion.**
+> - Verified in the 2026-12-13 18:05 UTC wave (`main` `9cd40aac`, run [49144592378](https://github.com/verl-project/verl/actions/runs/49144592378)): both `quick_start_qwen3_0_6b_fsdp2_sglang_ascend` ([151177166120](https://github.com/verl-project/verl/actions/runs/49144592378/job/151177166120)) and `quick_start_qwen3_0_6b_megatron_sglang_ascend` ([151177166192](https://github.com/verl-project/verl/actions/runs/49144592378/job/151177166192)) launched all 4 SGLang 1.0.0 servers cleanly and completed full 1,319-prompt GSM8K validation with 0 failures before hitting the separate `DriverConfig._active` bug in `lce_asc.py:115`.
+> - Branch remains untouched on the fork at `2fbeb85a` (not rebased or pushed).
+
 > **STATUS 2026-12-10: not rebased, not pushed. The same root cause is back on the SGLang 1.0.0 image, with a new
 > symptom, and an open upstream PR fixes it. Do not open a PR from this branch while #9153 is open.**
 > - #9134 (`24385f9d`) put SGLang 1.0.0 into both Ascend SGLang images; the 2026-12-09 waves were the first on it.

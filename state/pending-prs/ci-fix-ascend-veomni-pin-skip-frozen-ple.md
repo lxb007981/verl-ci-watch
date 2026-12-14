@@ -1,5 +1,10 @@
 # Pending fix branch — ci-fix/ascend-veomni-pin-skip-frozen-ple
 
+> **STATUS 2026-12-14: MERGED upstream as [#9169](https://github.com/verl-project/verl/pull/9169) (`4bf88526`, merged 2026-12-14 08:42 UTC). Safe for human deletion.**
+> - `#9169` applied the exact remaining `set -xo pipefail` change to `tests/special_npu/nightly_ci_ascend/run_grpo_qwen3_30b_veomni_fsdp.sh` after the 2026-12-13 waves (`9cd40aac`).
+> - Tonight's VeOmni run ([151198654692](https://github.com/verl-project/verl/actions/runs/49151327092/job/151198654692)) was hand-checked one final time and trained 15/15 steps cleanly in 17:52 (`Final validation metrics: None`, no traceback, pod `10.0.4.185`, driver `26.1.3`). Once future waves run on `4bf88526+`, manual log checks for silent crashes are no longer required.
+> - Branch remains untouched on the fork at `770ed326` (not rebased or pushed).
+
 > **STATUS 2026-12-10: rebased and force-pushed with lease; the job is green, and the script on `main` still lacks `pipefail`.**
 > - Commit `770ed326` on `main` `8ab98b9b` (was `7fd15231` on `d8814ac5`), identical patch (`git range-diff` `=`). The
 >   script was not touched on `main` in between. No PR was opened.

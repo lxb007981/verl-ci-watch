@@ -1,5 +1,13 @@
 # Pending fix branch — ci-fix/ascend-lce-triton-driver-config
 
+> **STATUS 2026-12-14: UNMASKED AND FAILING LIVE ON BOTH QUICK-START SGLANG JOBS (FSDP2 + MEGATRON). Rebased onto `origin/main` `10a69d39` and force-pushed with lease (`885bd278`).**
+> - `#9153` (`5cae9ee9`, merged 2026-12-13 13:17 UTC) fixed the `sm75` SGLang server-launch failure before the 2026-12-13 18:05 UTC wave (`main` `9cd40aac`, run [49144592378](https://github.com/verl-project/verl/actions/runs/49144592378)). Both quick-start SGLang jobs launched all 4 SGLang 1.0.0 servers cleanly, completed the full 1,319-prompt GSM8K initial validation (`val-core/openai/gsm8k/acc/mean@1: 0.3161485974222896`, 0 failures), generated step 1 rollout, and then crashed in `WorkerDict.actor_rollout_ref_compute_log_prob()` at `verl/workers/kernel/linear_cross_entropy/triton/lce_asc.py:115` with `AttributeError: 'DriverConfig' object has no attribute '_active'. Did you mean: 'active'?`:
+>   - `quick_start_qwen3_0_6b_fsdp2_sglang_ascend` ([151177166120](https://github.com/verl-project/verl/actions/runs/49144592378/job/151177166120), pod `10.0.4.175`, driver `26.1.3`, CANN `9.1.0`, `sglang 1.0.0`, `torch_npu 2.10.0.post6`, `triton 3.5.0`, `triton_ascend 3.2.2`): all 8 ranks (pids `12688`–`12695`, log lines 2539–3255), training step exit code 1.
+>   - `quick_start_qwen3_0_6b_megatron_sglang_ascend` ([151177166192](https://github.com/verl-project/verl/actions/runs/49144592378/job/151177166192), pod `10.0.0.42`, driver `26.1.3`, CANN `9.1.0`, `sglang 1.0.0`, `megatron-bridge 0.5.0+fcbb603`, `torch_npu 2.10.0.post6`, `triton 3.5.0`, `triton_ascend 3.2.2`): all 4 last-pipeline-stage ranks (pids `12507`–`12510`, PP=2 / TP=2 / DP=2, log lines 3009–3512), via `model_forward_fused.py:204` -> `:160` -> `fused_lm_head.py:377` -> `lce_asc.py:632` -> `:135` -> `:115`, training step exit code 1.
+> - Commit `885bd278` on `origin/main` `10a69d39` (was `e4bae91f` on `8ab98b9b`), identical patch (`git range-diff` `=`). `lce_asc.py` did not change between `8ab98b9b` and `10a69d39`; `requirements-npu.txt:23` still pins `triton-ascend==3.2.2`.
+> - Upstream context: open PR [#9189](https://github.com/verl-project/verl/pull/9189) (updated 2026-12-14 07:11 UTC, head `b82c3471`, CLA currently unsigned) works around this in the three SGLang nightly scripts by adding `actor_rollout_ref.model.use_fused_kernels=False`. No open PR fixes `lce_asc.py:115` (`#9002` touches `lce_asc.py` for frozen LM-head gradients only). This branch fixes the underlying defect so default `use_fused_kernels=True` works on `triton-ascend==3.2.2`.
+> - Re-verified on `885bd278` (CPU-only, Python 3.14.4, no torch/pytest/ruff/mypy on this runner; **not run on NPU**): `python3 -m py_compile` clean on both files; `git diff --check` clean; `check_license.py` clean; `check_import_boundaries.py` passed across 330 files; AST-extracted `_ensure_ascend_triton_driver` run against all 6 stand-in cases passed 6/6 on `885bd278` and failed `legacy_32` on `origin/main` `10a69d39` with the CI `AttributeError`.
+
 > **STATUS 2026-12-12: unchanged (not rebased, not pushed). Confirmed on real A3 NPUs by upstream #9189's author;
 > `lce_asc.py:115` is still unfixed on `main`.**
 > - The job still dies earlier on `sm75` ([150189448206](https://github.com/verl-project/verl/actions/runs/48843484404/job/150189448206)),
@@ -83,14 +91,15 @@
 >   `ci-fix/sglang-npu-init-before-server-args`. Both branches are needed for the job to go green; they touch
 >   different files. This one was not observed tonight: the "second night" evidence below is from Dec 2.
 
-- **Branch:** `ci-fix/ascend-lce-triton-driver-config` (one commit, `e4bae91f`, on `origin/main` `8ab98b9b`)
+- **Branch:** `ci-fix/ascend-lce-triton-driver-config` (one commit, `885bd278`, on `origin/main` `10a69d39`)
 - **Fork branch URL:** https://github.com/lxb007981/verl/tree/ci-fix/ascend-lce-triton-driver-config
 - **Compare link:** https://github.com/verl-project/verl/compare/main...lxb007981:ci-fix/ascend-lce-triton-driver-config
-- **PR body to reuse:** `state/pending-prs/ci-fix-ascend-lce-triton-driver-config.body.md` (no PR opened; rewritten on 2026-12-04 for the new paths)
+- **PR body to reuse:** `state/pending-prs/ci-fix-ascend-lce-triton-driver-config.body.md` (no PR opened; updated 2026-12-14 for FSDP2 + Megatron live failures on CANN 9.1.0 / SGLang 1.0.0)
 - **PR title:** `[hardware, training_utils] fix: accept the triton-ascend 3.2 driver config in the Ascend LCE kernel`
 - **Prepared:** 2026-12-03 (commit `1db47abe` on `45251090`); **rebased 2026-12-04** onto `67507893` (`69a61625`);
   **rebased 2026-12-05** onto `acaee214` (`562baac9`); **rebased 2026-12-07** onto `727af8a7` (`024ed2ea`);
-  **rebased 2026-12-08** onto `d8814ac5` (`c9fcbf66`); **rebased 2026-12-10** onto `8ab98b9b` (`e4bae91f`)
+  **rebased 2026-12-08** onto `d8814ac5` (`c9fcbf66`); **rebased 2026-12-10** onto `8ab98b9b` (`e4bae91f`);
+  **rebased 2026-12-14** onto `10a69d39` (`885bd278`)
 - **Not run on NPU.** Validation is log analysis plus the CPU checks listed below.
 
 ## Target job / run
