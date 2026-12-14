@@ -36,16 +36,16 @@ The same crash was previously seen on `quick_start_qwen3_0_6b_fsdp2_sglang_ascen
 
 **Nothing was run on NPU, and this fix is not validated on NPU.** Validation is log analysis plus CPU-only checks of `_ensure_ascend_triton_driver` against stand-ins for the two `DriverConfig` layouts; no Triton kernel was compiled or executed on NPU hardware.
 
-On commit `885bd278` (rebased onto `origin/main` `10a69d39` on 2026-12-14; identical patch to earlier `e4bae91f` / `562baac9` by `git range-diff`):
+On commit `d904855a` (rebased onto `origin/main` `6e278ed7` on 2026-12-14; identical patch to earlier `885bd278` / `e4bae91f` / `562baac9` by `git range-diff`). Commands as run from the repository root; the triage ran them with `python3 -I` and absolute paths from outside the checkout:
 
 - `python3 -m py_compile verl/workers/kernel/linear_cross_entropy/triton/lce_asc.py tests/utils/kernel/linear_cross_entropy/test_lce_asc_triton_driver_on_cpu.py` — clean.
-- `git diff --check origin/main..HEAD` — clean.
+- `git diff --check origin/main...HEAD` — clean.
 - `python3 tests/special_sanity/check_license.py --directories tests/utils/kernel/linear_cross_entropy verl/workers/kernel/linear_cross_entropy/triton` — clean.
 - `python3 tests/special_sanity/check_import_boundaries.py --directory verl` — passed across 330 files (12/12 whitelist rules exercised).
-- AST-extracted `_ensure_ascend_triton_driver` run under Python 3.14.4 (stdlib only, no `torch`/`pytest` installed on the triage runner) against all 6 stand-in cases matching `test_lce_asc_triton_driver_on_cpu.py`: **6/6 passed** on `885bd278`; on `origin/main` `10a69d39`, **5/6 passed, 1 failed** (`legacy_32` raises `AttributeError: 'LegacyDriverConfig' object has no attribute '_active'`).
+- `_ensure_ascend_triton_driver`, cut out of each revision with `ast` and run under Python 3.14.4 (stdlib only; the triage runner has no `torch`, `pytest` or Triton) against five stand-in driver layouts: on the triton-ascend 3.2 layout `origin/main` `6e278ed7` raises `AttributeError: ... has no attribute '_active'` and `d904855a` returns without selecting a driver; on the other four layouts (Triton absent; upstream layout with nothing selected, with a driver already selected, and with no active Ascend backend) both revisions behave identically. An earlier run of the same kind against the six cases of `test_lce_asc_triton_driver_on_cpu.py` gave **6/6** on `885bd278` and **5/6** on `origin/main` `10a69d39` (the triton-ascend 3.2 case raises the `AttributeError`).
 - Earlier full `pytest` run on the identical patch (`562baac9`, Python 3.14, `torch 2.15.0+cpu`, `pytest 9.2.0`, no Triton): `python -m pytest -q -p no:cacheprovider tests/utils/kernel/linear_cross_entropy/test_lce_asc_triton_driver_on_cpu.py` — **6 passed** (with `main`'s `lce_asc.py`: **1 failed, 5 passed**). `ruff 0.12.2` check/format, `mypy 1.17.0`, and `validate_structure.py` passed on the identical patch (`c9fcbf66`).
 
-**Not run on `885bd278`:** `pytest`, `ruff`, `mypy`, the full `pre-commit run --all-files`, the `cpu_unit_tests` workflow, and anything on NPU.
+**Not run on `d904855a`:** `pytest`, `ruff`, `mypy`, the full `pre-commit run --all-files`, the `cpu_unit_tests` workflow, and anything on NPU.
 
 **Nightly jobs that should verify this on NPU:** `quick_start_qwen3_0_6b_fsdp2_sglang_ascend` and `quick_start_qwen3_0_6b_megatron_sglang_ascend` in the 18:05 UTC wave of `.github/workflows/nightly_ascend.yml` (with default `use_fused_kernels=True`).
 

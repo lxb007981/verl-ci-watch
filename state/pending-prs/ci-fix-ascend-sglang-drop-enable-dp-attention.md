@@ -1,6 +1,11 @@
 # Pending fix branch — ci-fix/ascend-sglang-drop-enable-dp-attention
 
-> **STATUS 2026-12-14: on hold, not rebased, not pushed. Still failing, day 5. Open upstream PR #9189 still fixes this
+> **STATUS 2026-12-14 (second run of the day): unchanged, on hold, not rebased, not pushed.**
+> - `origin/main` is now `6e278ed7`; `tests/special_npu/nightly_ci_ascend/run_grpo_qwen3_30b_megatron_sglang_npu.sh` on it still has `set -x` at line 2, the `enable_dp_attention=False` override at line 184 and `| tee` without `pipefail` at line 243, so the job keeps failing on this signature.
+> - [#9189](https://github.com/verl-project/verl/pull/9189) is still open (head `b82c3471`) and blocked twice: `license/cla` is pending (Contributor License Agreement is not signed yet) and its `pre-commit (3.12)` check is failing ([151508665582](https://github.com/verl-project/verl/actions/runs/49231495669/job/151508665582); cause not read).
+> - No counter moved by this second run. The branch stays on the fork at `a508ac86`.
+
+> **STATUS 2026-12-14 (first run of the day): on hold, not rebased, not pushed. Still failing, day 5. Open upstream PR #9189 still fixes this
 > in the nightly script. Do not open a PR from this branch while #9189 is open.**
 > - Failed a fifth night in the 2026-12-13 17:08 UTC wave: run
 >   [49138466646](https://github.com/verl-project/verl/actions/runs/49138466646), job
