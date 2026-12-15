@@ -1,5 +1,12 @@
 # Pending fix branch — ci-fix/ascend-sglang-drop-enable-dp-attention
 
+> **STATUS 2026-12-16: SUPERSEDED UPSTREAM for the nightly script. Do not open a PR from this branch as it stands. Not rebased, not pushed.**
+> - Failed a sixth recorded night in the 2026-12-14 17:09 UTC wave (no run carried the 2026-12-15 label): run [49344081505](https://github.com/verl-project/verl/actions/runs/49344081505), job [151847007636](https://github.com/verl-project/verl/actions/runs/49344081505/job/151847007636), `main` `6e278ed7`, pod `10.0.0.43`, driver `26.1.3`, CANN 9.1.0, sglang 1.0.0: same `TypeError: Unexpected keyword argument 'enable_dp_attention'` at `async_sglang_server.py:471` (log lines 5627–5630), training step exited 0, `check_npu.py` exit 1 on `ValueError: 日志中无有效step` (log lines 5688–5701).
+> - [#9189](https://github.com/verl-project/verl/pull/9189) **merged** 2026-12-15 12:34 UTC (`d1307cae`, by `wucong25`). On `origin/main` `91b5caeb` the nightly script has `set -exo pipefail` (line 2), no `enable_dp_attention` override and `use_fused_kernels=False`. The failure this branch was prepared for is fixed on `main`.
+> - What #9189 does not cover: `examples/ascend_extras/grpo_trainer/run_qwen3_30b_a3b_megatron.sh:176` still passes `enable_dp_attention=False`. It is the last occurrence under `tests/`, `examples/` and `.github/` (`git grep` on `91b5caeb`), and no CI job runs it. Left for a human: delete this branch, or trim it to that one example line if that cleanup is wanted on its own.
+> - Open [#9267](https://github.com/verl-project/verl/pull/9267) is an earlier split-out of the same three script changes by the same author, without `use_fused_kernels=False`. All three of its hunks are on `main` since #9189.
+> - The branch stays on the fork at `a508ac86`.
+
 > **STATUS 2026-12-14 (second run of the day): unchanged, on hold, not rebased, not pushed.**
 > - `origin/main` is now `6e278ed7`; `tests/special_npu/nightly_ci_ascend/run_grpo_qwen3_30b_megatron_sglang_npu.sh` on it still has `set -x` at line 2, the `enable_dp_attention=False` override at line 184 and `| tee` without `pipefail` at line 243, so the job keeps failing on this signature.
 > - [#9189](https://github.com/verl-project/verl/pull/9189) is still open (head `b82c3471`) and blocked twice: `license/cla` is pending (Contributor License Agreement is not signed yet) and its `pre-commit (3.12)` check is failing ([151508665582](https://github.com/verl-project/verl/actions/runs/49231495669/job/151508665582); cause not read).

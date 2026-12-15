@@ -1,5 +1,21 @@
 # Pending fix branch — ci-fix/ascend-lce-triton-driver-config
 
+> **STATUS 2026-12-16: rebased onto `origin/main` `91b5caeb` and force-pushed with lease (`d904855a` -> `55101a68`). Still the live failure of both quick-start SGLang jobs in the 2026-12-14 18:05 UTC waves, which are the last waves before #9189 merged. No PR opened.**
+> - Failed again on both jobs, `main` `6e278ed7`, run [49355893597](https://github.com/verl-project/verl/actions/runs/49355893597), after all four SGLang servers came up and the GSM8K validation finished:
+>   - `quick_start_qwen3_0_6b_fsdp2_sglang_ascend` ([151889478752](https://github.com/verl-project/verl/actions/runs/49355893597/job/151889478752), pod `10.0.0.203`, driver `26.1.3`, CANN `9.1.0`, `sglang 1.0.0`, `torch_npu 2.10.0.post6`, `triton 3.5.0`, `triton_ascend 3.2.2`): acc 0.3055, then the same `AttributeError` at `lce_asc.py:115` on all 8 ranks (pids `12620`–`12627`, log lines 2484–2567), training step exit code 1.
+>   - `quick_start_qwen3_0_6b_megatron_sglang_ascend` ([151889479343](https://github.com/verl-project/verl/actions/runs/49355893597/job/151889479343), pod `10.0.3.14`, same image): acc 0.3306, then the same error on the last-pipeline-stage ranks (pids `12592`–`12595`, PP=2 / TP=2, log lines 3194–3232), training step exit code 1.
+> - **Upstream moved after the waves.** [#9189](https://github.com/verl-project/verl/pull/9189) merged 2026-12-15 12:34 UTC (`d1307cae`, by `wucong25`). It adds `actor_rollout_ref.model.use_fused_kernels=False` to both 0.6B quick starts, the 30B script and the new Qwen3.5-2B script. From waves on `main` `d1307cae` or later no nightly job runs the fused kernel on the SGLang image. So (a) these two jobs should stop failing on this signature, and (b) **the nightly can no longer verify this branch**. #9189 does not touch `lce_asc.py`.
+> - Open [#9267](https://github.com/verl-project/verl/pull/9267) (the 30B script only; all three of its hunks are on `main` since #9189) says the `DriverConfig._active` issue "will be addressed separately via upgrading `triton-ascend` in the image". No open PR changes `lce_asc.py:115` (searched tonight for `_ensure_ascend_triton_driver`, `DriverConfig` and `lce_asc`); #9002 is still open and still edits only the backward.
+> - **What is left for this branch:** the default `use_fused_kernels=True` on the stack verl pins. `requirements-npu.txt:23` still reads `triton-ascend==3.2.2`, `lce_asc.py:115` still reads `_triton_driver._active`, and the guard is still the only code under `verl/` and `tests/` that reads Triton's driver selection (`git grep` on `91b5caeb`). Whether to open this PR at all is the reviewer's call: the alternatives are the pin and image upgrade named in #9267, or leaving the fused kernels off in the scripts.
+> - Re-verified on `55101a68` (CPU only, Python 3.14.4; this runner has no `torch`, `pytest`, `triton`, `ruff` or `mypy`; **not run on NPU**):
+>   - `git range-diff 6e278ed7..d904855a origin/main..55101a68` reports `=`. The compare API shows the fork branch ahead 1, behind 0 of `main`.
+>   - `python3 -I -m py_compile` clean on both files; `git diff --check origin/main...HEAD` clean; `check_license.py` on the two touched directories clean (8 files); `check_import_boundaries.py --directory verl --check-unused-whitelist` passed across 330 files (12/12).
+>   - The guard, cut out with `ast` and run against six stand-in driver layouts (`work/scratch/lceguard_20261216.py`, stdlib only, not the pytest file): `origin/main` `91b5caeb` raises the CI's `AttributeError` on both triton-ascend 3.2 layouts and behaves as before on the other four; `55101a68` returns on all six and is identical to `d904855a` on every layout. On the four layouts that do not use the 3.2 `DriverConfig` it selects exactly what `main` selects.
+> - Not repeated tonight: the branch's pytest file, `ruff`, `mypy`, the pre-commit suite, the PR-gate scripts. The 2026-12-05 results stand for this patch. By reading `check_pr_title.py` on `91b5caeb`, the title's modules (`hardware`, `training_utils`) and type (`fix`) are still allowed.
+> - The prepared PR body is rewritten for the new situation: it leads with #9189 and no longer names a nightly job as the NPU check.
+> - The commit message body predates the CANN 9.1.0 image and the Megatron observation (it says "every FSDP run on the CANN 8.5 SGLang A3 image" and cites job 142870188844). It was left as it is to keep the patch identical; whoever opens the PR may amend it.
+> - This is the first report on these waves: no run carried the 2026-12-15 label. Each counter in `state/seen-failures.json` was moved once.
+
 > **STATUS 2026-12-14 (second run of the day): re-rebased onto `origin/main` `6e278ed7` and force-pushed with lease (`885bd278` -> `d904855a`). Still the live failure of both quick-start SGLang jobs.**
 > - Identical patch (`git range-diff 10a69d39..885bd278 origin/main..d904855a` reports `=`). `origin/main` moved by two commits after the first run: #9187 (`0eae19d5`, A3 baseline paths in `nightly_ascend.yml`) and #9234 (`6e278ed7`, a test license header). Neither touches `verl/workers/kernel/linear_cross_entropy/triton/lce_asc.py`, `requirements-npu.txt:23` or the two quick-start scripts, and `lce_asc.py:115` on `6e278ed7` still reads `_triton_driver._active`.
 > - Re-verified on `d904855a` (CPU only, Python 3.14.4, no torch/pytest/ruff/mypy on this runner; **not run on NPU**): `python3 -I -m py_compile` clean on both files; `git diff --check origin/main...HEAD` clean; `tests/special_sanity/check_license.py` clean on the two touched directories; `tests/special_sanity/check_import_boundaries.py` passed across 330 files (12/12 whitelist rules exercised). The guard, cut out of each revision with ast and run against five stand-in driver layouts (stdlib only): the triton-ascend 3.2 layout raises `AttributeError: ... has no attribute '_active'` on `origin/main` `6e278ed7` and returns without selecting a driver on the branch; the other four layouts (no Triton, upstream unselected, upstream selected, upstream unselected with an inactive Ascend backend) behave identically on both.
@@ -99,15 +115,16 @@
 >   `ci-fix/sglang-npu-init-before-server-args`. Both branches are needed for the job to go green; they touch
 >   different files. This one was not observed tonight: the "second night" evidence below is from Dec 2.
 
-- **Branch:** `ci-fix/ascend-lce-triton-driver-config` (one commit, `885bd278`, on `origin/main` `10a69d39`)
+- **Branch:** `ci-fix/ascend-lce-triton-driver-config` (one commit, `55101a68`, on `origin/main` `91b5caeb`)
 - **Fork branch URL:** https://github.com/lxb007981/verl/tree/ci-fix/ascend-lce-triton-driver-config
 - **Compare link:** https://github.com/verl-project/verl/compare/main...lxb007981:ci-fix/ascend-lce-triton-driver-config
-- **PR body to reuse:** `state/pending-prs/ci-fix-ascend-lce-triton-driver-config.body.md` (no PR opened; updated 2026-12-14 for FSDP2 + Megatron live failures on CANN 9.1.0 / SGLang 1.0.0)
+- **PR body to reuse:** `state/pending-prs/ci-fix-ascend-lce-triton-driver-config.body.md` (no PR opened; rewritten 2026-12-16 after #9189 merged, which stops the nightly from exercising this path)
 - **PR title:** `[hardware, training_utils] fix: accept the triton-ascend 3.2 driver config in the Ascend LCE kernel`
 - **Prepared:** 2026-12-03 (commit `1db47abe` on `45251090`); **rebased 2026-12-04** onto `67507893` (`69a61625`);
   **rebased 2026-12-05** onto `acaee214` (`562baac9`); **rebased 2026-12-07** onto `727af8a7` (`024ed2ea`);
   **rebased 2026-12-08** onto `d8814ac5` (`c9fcbf66`); **rebased 2026-12-10** onto `8ab98b9b` (`e4bae91f`);
-  **rebased 2026-12-14** onto `10a69d39` (`885bd278`)
+  **rebased 2026-12-14** onto `10a69d39` (`885bd278`), then onto `6e278ed7` (`d904855a`);
+  **rebased 2026-12-16** onto `91b5caeb` (`55101a68`)
 - **Not run on NPU.** Validation is log analysis plus the CPU checks listed below.
 
 ## Target job / run
