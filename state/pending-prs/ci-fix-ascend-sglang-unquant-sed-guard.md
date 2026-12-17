@@ -1,5 +1,7 @@
 # Pending fix branch — ci-fix/ascend-sglang-unquant-sed-guard
 
+> **STATUS 2026-12-17: the job is green in the nightly for the second night on #9189 (job [153623298675](https://github.com/verl-project/verl/actions/runs/49854741360/job/153623298675), `main` `fa48fb09`, 15/15 steps and all five checks passed; see `ci-fix-ascend-sglang-drop-enable-dp-attention.md`). Still superseded: do not open a PR from this branch. Not rebased, not pushed; it stays on the fork at `c6bcbb9d` for a human to delete.**
+
 > **STATUS 2026-12-16: SUPERSEDED UPSTREAM. Do not open a PR from this branch. Not rebased, not pushed.**
 > - [#9189](https://github.com/verl-project/verl/pull/9189) merged 2026-12-15 12:34 UTC (`d1307cae`) and deletes the five-line `sed` block from the nightly script. `git grep` for `unquant.py` and `26032` on `origin/main` `91b5caeb` finds nothing under `tests/`, `examples/`, `.github/` or `scripts/`.
 > - The signature was not reached again in the 2026-12-14 17:09 UTC wave ([151847007636](https://github.com/verl-project/verl/actions/runs/49344081505/job/151847007636)): the block ran at log lines 664–666 without a `SyntaxError`, and the job failed one step later on `enable_dp_attention` (see `ci-fix-ascend-sglang-drop-enable-dp-attention.md`).
