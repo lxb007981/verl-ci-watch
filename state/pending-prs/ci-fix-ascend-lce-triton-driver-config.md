@@ -1,5 +1,15 @@
 # Pending fix branch — ci-fix/ascend-lce-triton-driver-config
 
+> **STATUS 2026-12-18: both target jobs are green in the nightly for the third night on #9189. Not rebased, not pushed. No PR opened.**
+> - The 2026-12-17 18:04 UTC wave ran on `main` `7335a578`, run [50121360227](https://github.com/verl-project/verl/actions/runs/50121360227), and neither job reached the guard:
+>   - `quick_start_qwen3_0_6b_fsdp2_sglang_ascend` ([154544098672](https://github.com/verl-project/verl/actions/runs/50121360227/job/154544098672), pod `10.0.2.81`, driver `26.1.3`, CANN `9.1.0`, `torch_npu 2.10.0.post6`, `triton_ascend 3.2.2`): resolved config `use_fused_kernels: False` (log lines 909, 967, 1343), one training step, GSM8K validation acc 0.3169 before the step and 0.3222 after it (lines 2630, 2886), no traceback and no `##[error]` in the log. GitHub conclusion success, 42 min 42 s.
+>   - `quick_start_qwen3_0_6b_megatron_sglang_ascend` ([154544098425](https://github.com/verl-project/verl/actions/runs/50121360227/job/154544098425), pod `10.0.4.144`, same image): `use_fused_kernels: False` (log lines 893, 951, 1345, 3307, 3364, 3749), the Qwen3.5-2B stage and then the 0.6B stage, GSM8K validation acc 0.3199 before the second stage's step and 0.3283 after it (lines 5177, 5275), no traceback and no `##[error]` in the log. Success, 54 min 20 s.
+>   - Logs fetched by hand into `data/2026-12-18/logs/extra/<job-id>/job.log`; the line numbers refer to those files.
+> - The defect is unchanged. On `main` `7335a578`, `lce_asc.py:115` still reads `_triton_driver._active` and `requirements-npu.txt:23` still pins `triton-ascend==3.2.2`. The five commits after `fa48fb09` (#9210, #9105, #9229, #9254, #9326) do not touch `verl/workers/kernel/`.
+> - Upstream re-checked: [#9267](https://github.com/verl-project/verl/pull/9267) open, updated 2026-12-15; [#9002](https://github.com/verl-project/verl/pull/9002) open, updated 2026-12-10. Searches for `_ensure_ascend_triton_driver`, `DriverConfig` and `lce_asc` return no other open PR.
+> - Fork branch unchanged at `55101a68`; the compare API shows it ahead 1, behind 6 of `main`. `git merge-tree --write-tree origin/main <branch head>` on `7335a578` reports a clean merge. The prepared PR body is unchanged and still accurate.
+> - Nothing was re-run tonight: no code changed on the branch.
+
 > **STATUS 2026-12-17: both target jobs are green in the nightly for the second night on #9189. Not rebased, not pushed. No PR opened.**
 > - The 2026-12-16 18:04 UTC wave ran on `main` `fa48fb09`, run [49867109705](https://github.com/verl-project/verl/actions/runs/49867109705), and neither job reached the guard:
 >   - `quick_start_qwen3_0_6b_fsdp2_sglang_ascend` ([153667160147](https://github.com/verl-project/verl/actions/runs/49867109705/job/153667160147), pod `10.0.4.180`, driver `26.1.3`, `sglang 1.0.0`, `triton_ascend 3.2.2`): resolved config `use_fused_kernels: False` / `impl_backend: auto` (log lines 899/910, 957), four hybrid pool servers up (line 2306), GSM8K validation acc 0.3154 (line 2717), one training step, no traceback and no `##[error]` in the log. GitHub conclusion success, 44 min.
