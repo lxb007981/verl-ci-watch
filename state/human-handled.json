@@ -1,1 +1,7 @@
-[]
+[
+  {
+    "job": "quick_start_qwen3_0_6b_megatron_sglang_ascend",
+    "log_contains": "rtsMallocHost execution failed, reason=driver error:out of memory",
+    "reason": "Maintainers are handling the host pinned-memory OOM during optimizer offload on the first minibatch."
+  }
+]
