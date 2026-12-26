@@ -70,7 +70,7 @@ Query links are in the checklist below.
 **No NPU validation.** Nothing here was run on an NPU or inside the vLLM 0.34.0 image. The evidence is the nightly
 job's log and the vLLM and vLLM-Ascend sources read through the GitHub API.
 
-Run on a CPU runner on 2026-12-24, on this branch (commit `3189d21e`, one commit on `main` `a0598864`):
+Run on a CPU runner on 2026-12-24, on this branch as it was first pushed (commit `3189d21e`, one commit on `main` `a0598864`):
 
 ```bash
 bash -n tests/special_npu/nightly_ci_ascend/run_grpo_qwen3_30b_veomni_fsdp.sh   # clean
@@ -79,6 +79,12 @@ python3 tests/special_sanity/check_pr_description.py  # this body in a PR event 
 git grep -n VLLM_VERSION                              # the script no longer appears
 python3 tests/special_sanity/check_license.py --directories .   # exit 0 (it scans .py files only)
 ```
+
+The branch was rebased on 2026-12-26 and is now commit `b05e3cac`, one commit on `main` `8fcf000b`. The job failed again that
+night on the same import, with `main` still exporting the variable. Repeated on `b05e3cac`: `bash -n` clean, and
+`git diff origin/main --stat` is one file with one deletion. The script and the nightly workflow did not change on `main` between
+the two bases. The title and description checks above were repeated on 2026-12-26 with this title and body, and both accept. The
+license check was not repeated.
 
 Read from the sources, not executed:
 

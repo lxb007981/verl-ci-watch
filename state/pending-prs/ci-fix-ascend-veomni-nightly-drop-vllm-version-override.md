@@ -1,7 +1,8 @@
 # Pending fix branch — ci-fix/ascend-veomni-nightly-drop-vllm-version-override
 
 - **PR title (for the human to reuse):** `[ci, veomni] fix: drop the stale VLLM_VERSION override from the Ascend nightly script`
-- **Branch:** `ci-fix/ascend-veomni-nightly-drop-vllm-version-override` (one commit, `3189d21e`, on `origin/main` `a0598864`)
+- **Branch:** `ci-fix/ascend-veomni-nightly-drop-vllm-version-override` (one commit, `b05e3cac`, on `origin/main` `8fcf000b`;
+  first pushed as `3189d21e` on `a0598864`, rebased and re-pushed on 2026-12-26)
 - **Fork branch URL:** https://github.com/lxb007981/verl/tree/ci-fix/ascend-veomni-nightly-drop-vllm-version-override
 - **Compare link:** https://github.com/verl-project/verl/compare/main...lxb007981:ci-fix/ascend-veomni-nightly-drop-vllm-version-override
 - **PR body to reuse:** `state/pending-prs/ci-fix-ascend-veomni-nightly-drop-vllm-version-override.body.md` (no PR opened)
@@ -80,6 +81,35 @@ Megatron+vLLM job is 5-7% lower at equal response length (details in `reports/20
 - Open PRs matching `nightly_ci_ascend`: #9385, #8670, #8328 and #8057 change `.github/workflows/nightly_ascend.yml`; none of
   their diffs mentions `VLLM_VERSION`; none changes the script.
 - Open PRs with `veomni` in the title: none changes a file under `tests/special_npu`, the nightly workflow or the example.
+
+## Update 2026-12-26: the job failed again, branch rebased
+
+- **Still failing.** The 2026-12-25 19:07 UTC wave: run [51833992812](https://github.com/verl-project/verl/actions/runs/51833992812), job
+  [160249098094](https://github.com/verl-project/verl/actions/runs/51833992812/job/160249098094), `main` `8fcf000b`, job node
+  `xxx.xxx.xxx.237`, CANN 9.3.0.P036, `torch 2.13.0+cpu`, `vllm 0.34.0+empty`. The job exited 1 after 6 min 8 s, before its first
+  training step, with the same error. The script still exports the variable (`+ export VLLM_VERSION=0.30.0`, log lines 5450-5451 of
+  `r51833992812_160249098094_nightlyCI_grpo-qwen3-30b-veomni-fsdp_ascend.log`), and the import fails at the same place
+  (lines 11453-11455):
+  ```
+  File "/vllm-ascend/vllm_ascend/core/scheduler_output.py", line 19, in <module>
+    from vllm.v1.core.sched.output import IterationDetails
+  ImportError: cannot import name 'IterationDetails' from 'vllm.v1.core.sched.output' (/vllm/vllm/v1/core/sched/output.py)
+  ```
+- **Rebased onto `origin/main` `8fcf000b`** (was 13 commits behind): `3189d21e` -> `b05e3cac`, clean. The script and
+  `nightly_ascend.yml` did not change on `main` in between (`git diff a0598864 origin/main --stat` is empty for both). Pushed with
+  `--force-with-lease`; the fork now reports `b05e3cac`.
+- **Checked again on `b05e3cac`:** `bash -n` clean; `git diff origin/main --stat` is one file, one deletion; `VLLM_VERSION` has no
+  other occurrence under `tests/special_npu`, `.github/workflows` or `examples/ascend_extras` on `main`. verl's `check_pr_title.py`
+  and `check_pr_description.py` accept the prepared title and body (run through a local wrapper that sets their variables). The
+  license check was not repeated.
+- **Duplicate-work checks, repeated 2026-12-26:** no PR names `run_grpo_qwen3_30b_veomni_fsdp`; no issue mentions
+  `IterationDetails`. The PRs that mention `VLLM_VERSION` are #4470, #6212 and #8610 (open; LoRA weight update, Ulysses SP and
+  distillation by title) and seven merged or closed ones. None removes the override.
+- **The blocker that hid this fix is moving.** On the same image and commit the sibling job
+  [160249097615](https://github.com/verl-project/verl/actions/runs/51833992812/job/160249097615) now gets past vLLM's profile run
+  and fails later, in the actor's first forward (see `ci-fix-ascend-fsdp-turbo-tied-lm-head.md`). The five other jobs of the
+  18:04 wave, four of them on this image, are green by GitHub conclusion; their logs were not read. So this job's own profile run
+  should now be reachable once the import is fixed, and the `EZ9999` caveat below is less likely to apply. Neither is verified.
 
 ## Follow-ups for the human (not addressed)
 
