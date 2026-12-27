@@ -1,13 +1,13 @@
 # Pending fix branch — ci-fix/ascend-veomni-nightly-drop-vllm-version-override
 
 - **PR title (for the human to reuse):** `[ci, veomni] fix: drop the stale VLLM_VERSION override from the Ascend nightly script`
-- **Branch:** `ci-fix/ascend-veomni-nightly-drop-vllm-version-override` (one commit, `b05e3cac`, on `origin/main` `8fcf000b`;
-  first pushed as `3189d21e` on `a0598864`, rebased and re-pushed on 2026-12-26)
+- **Branch:** `ci-fix/ascend-veomni-nightly-drop-vllm-version-override` (one commit, `a4411cb8`, on `origin/main` `8cbf2fe2`;
+  first pushed as `3189d21e` on `a0598864`, rebased and re-pushed on 2026-12-26 as `b05e3cac` and on 2026-12-27 as `a4411cb8`)
 - **Fork branch URL:** https://github.com/lxb007981/verl/tree/ci-fix/ascend-veomni-nightly-drop-vllm-version-override
 - **Compare link:** https://github.com/verl-project/verl/compare/main...lxb007981:ci-fix/ascend-veomni-nightly-drop-vllm-version-override
 - **PR body to reuse:** `state/pending-prs/ci-fix-ascend-veomni-nightly-drop-vllm-version-override.body.md` (no PR opened)
-- **Prepared and pushed:** 2026-12-24. The fork head is `3189d21e` (`ls-remote`); the compare API reports 1 commit ahead, 0
-  behind, one file with 1 deletion. No PR exists from the branch (`gh pr list --head`, all states).
+- **Prepared and pushed:** 2026-12-24. At that time the fork head was `3189d21e` (`ls-remote`) and the compare API reported 1 commit
+  ahead, 0 behind, one file with 1 deletion. No PR existed from the branch (`gh pr list --head`, all states).
 - **Signature:** `nightlyCI_grpo-qwen3-30b-veomni-fsdp_ascend::importerror-cannot-import-name-iterationdetails-from-vllm-v1-core-sched-output`
 - **Verdict:** `VERL_BUG`
 
@@ -111,6 +111,30 @@ Megatron+vLLM job is 5-7% lower at equal response length (details in `reports/20
   18:04 wave, four of them on this image, are green by GitHub conclusion; their logs were not read. So this job's own profile run
   should now be reachable once the import is fixed, and the `EZ9999` caveat below is less likely to apply. Neither is verified.
 
+## Update 2026-12-27: the job failed again, branch rebased
+
+- **Still failing, third recorded failure.** The 2026-12-26 19:07 UTC wave: run [51994506828](https://github.com/verl-project/verl/actions/runs/51994506828),
+  job [160760139192](https://github.com/verl-project/verl/actions/runs/51994506828/job/160760139192), `main` `8cbf2fe2`, job node
+  `xxx.xxx.xxx.116`, CANN 9.3.0.P036, `torch 2.13.0+cpu`, `vllm 0.34.0+empty`, `vllm-ascend 0.34.0rc2.dev309+g47226b0b1`. Exit 1 after
+  5 min 54 s, no training step. The script still exports the variable (`+ export VLLM_VERSION=0.30.0`, log lines 5451-5452 of
+  `r51994506828_160760139192_nightlyCI_grpo-qwen3-30b-veomni-fsdp_ascend.log`), and the import fails at the same place (lines 11465-11468):
+  ```
+    File "/vllm-ascend/vllm_ascend/core/scheduler_output.py", line 19, in <module>
+      from vllm.v1.core.sched.output import IterationDetails
+  ImportError: cannot import name 'IterationDetails' from 'vllm.v1.core.sched.output' (/vllm/vllm/v1/core/sched/output.py)
+  ```
+- **Rebased onto `origin/main` `8cbf2fe2`** (was 4 commits behind): `b05e3cac` -> `a4411cb8`, clean. The script is the same git blob before
+  and after, and neither it nor `nightly_ascend.yml` changed on `main` in between. Pushed with `--force-with-lease`; the compare API
+  reports 1 commit ahead, 0 behind, one file with one deletion. No PR exists from the branch (`gh pr list --head`, all states).
+- **Checked again on `a4411cb8`:** `bash -n` clean; `VLLM_VERSION` has no other occurrence under `tests/special_npu`,
+  `.github/workflows` or `examples/ascend_extras`; verl's `check_pr_title.py` and `check_pr_description.py` accept the prepared title and
+  body (run through a local wrapper, `data/2026-12-27/pr_gate.py`, that sets their variables in-process).
+- **Duplicate-work checks, repeated 2026-12-27:** no PR names `run_grpo_qwen3_30b_veomni_fsdp`; no issue or PR mentions
+  `IterationDetails`; the open PRs that mention `VLLM_VERSION` are still #4470, #6212 and #8610. None removes the override.
+- **Still not established.** The job has not reached a training step on this image. On the same image five other vLLM nightly jobs
+  completed their steps on 2026-12-26 (PPO 15/15, GSPO-30B 15/15, both read; GSPO-8B, Qwen3-VL and Qwen3.5-2B FSDP2 green by conclusion), so the
+  `EZ9999` profile-run crash below is less likely to be the next blocker. Neither is verified for this job.
+
 ## Follow-ups for the human (not addressed)
 
 - **Weigh verl's contribution policy before opening:** this is a one-line change. Unlike a cleanup, it unblocks a nightly
@@ -118,5 +142,6 @@ Megatron+vLLM job is 5-7% lower at equal response length (details in `reports/20
 - `examples/grpo_trainer/run_qwen3_30b_veomni.sh:26` exports `VLLM_VERSION=0.23.0` on its `npu` branch, and the Ascend
   tutorial links it as the recipe for this model and engine. It takes the same import on the 0.34.0 image. No workflow runs
   it and I could not check it against older images, so it is not in this branch. The same deletion is the likely fix.
-- The job has no checking-script step and its script pipes the trainer into `tee` without `pipefail`, so a green conclusion is
-  not proof that training ran. Read the log: expect `Training Progress: 100%|██████████| 15/15`.
+- The job has no checking-script step. Its script has run under `set -xo pipefail` since #9169 (`4bf88526`, merged 2026-12-14), so
+  its exit code follows the trainer's (corrected 2026-12-27: this record and the PR body said the opposite until then). A green
+  conclusion means the trainer exited 0; the log should still show `Training Progress: 100%|██████████| 15/15`.

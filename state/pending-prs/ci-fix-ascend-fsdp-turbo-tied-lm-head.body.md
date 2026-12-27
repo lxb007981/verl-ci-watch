@@ -4,8 +4,10 @@
 ### What does this PR do?
 
 Fixes `nightlyCI_grpo_qwen3_5_2b_fsdp_turbo_vllm_ascend`, the FSDP-Turbo job of `nightly_ci_ascend`. Every actor worker raises the
-error below at its first forward, and the job exits 1 before its first training step. Two nights in a row:
+error below at its first forward, and the job exits 1 before its first training step. Three nights in a row:
 
+- job [160760139522](https://github.com/verl-project/verl/actions/runs/51994506828/job/160760139522), run
+  [51994506828](https://github.com/verl-project/verl/actions/runs/51994506828): 2026-12-26 19:07 UTC wave, `main` `8cbf2fe2`
 - job [160249097615](https://github.com/verl-project/verl/actions/runs/51833992812/job/160249097615), run
   [51833992812](https://github.com/verl-project/verl/actions/runs/51833992812): 2026-12-25 19:07 UTC wave, `main` `8fcf000b`
 - job [159652827336](https://github.com/verl-project/verl/actions/runs/51649849308/job/159652827336), run
@@ -16,7 +18,7 @@ File ".../torch/distributed/fsdp/_fully_shard/_fsdp_state.py", line 223, in _val
 ValueError: Parameter 'lm_head.weight' is shared with a parameter already managed by another FSDP group. For shared/tied parameters, use fully_shard([module_a, module_b]) to place them in the same FSDP group.
 ```
 
-Both ran on image `verl:latest-vllm-a3-ubuntu` with CANN 9.3.0.P036 and `torch 2.13.0+cpu`. The job was last green on 2026-12-22
+All three ran on image `verl:latest-vllm-a3-ubuntu` with CANN 9.3.0.P036 and `torch 2.13.0+cpu`. The job was last green on 2026-12-22
 (job [157949275005](https://github.com/verl-project/verl/actions/runs/51144710825/job/157949275005), `main` `4323e8ec`), before the
 image moved to the vLLM 0.34.0 / torch 2.13 stack. The script is unchanged since 2026-11-09 (#8561).
 
@@ -38,18 +40,21 @@ leaves `embed_tokens` and `lm_head` unwrapped when `tie_word_embeddings` is set 
 
 Dropping only `lm_head` does not work: torch then raises the same error, this time naming the embedding (second row of the table below).
 
-**Same model, same image, same night.** `nightlyCI_grpo_qwen3_5_2b_fsdp2_vllm_ascend` uses the plain FSDP2 strategy, so its tied pair
-sits in the root unit. It passed on the same image and commit: job
+**Same model, same image tag and stack, same commits.** `nightlyCI_grpo_qwen3_5_2b_fsdp2_vllm_ascend` uses the plain FSDP2 strategy,
+so its tied pair sits in the root unit. It passed on the two latest commits above: job
+[160735955400](https://github.com/verl-project/verl/actions/runs/51986905954/job/160735955400), run
+[51986905954](https://github.com/verl-project/verl/actions/runs/51986905954), 2026-12-26 18:04 UTC wave; and job
 [160224609863](https://github.com/verl-project/verl/actions/runs/51826316515/job/160224609863), run
-[51826316515](https://github.com/verl-project/verl/actions/runs/51826316515), 18:04 UTC wave. Its engine is not FSDPTurbo, so this is
-evidence for the layout, not for this job's path.
+[51826316515](https://github.com/verl-project/verl/actions/runs/51826316515), 2026-12-25 18:04 UTC wave. Its engine is not FSDPTurbo,
+so this is evidence for the layout, not for this job's path.
 
-**Why this is not duplicating an existing PR** (searched 2026-12-26).
+**Why this is not duplicating an existing PR** (searched 2026-12-26 and again 2026-12-27).
 
-- No issue or PR in verl-project/verl contains the error text ("already managed by another FSDP group").
-- No PR names this script (`run_grpo_qwen3_5_2b_fsdp_turbo`), and none mentions `FSDP_APPLY_MODULES`.
-- Open PRs that mention `tie_word_embeddings`: #9459, #9406 and #7835. They change `verl/workers/engine/fsdp/transformer_impl.py`,
-  `verl/utils/fsdp_utils.py`, config and test files. None touches this script or `fsdp_turbo_impl.py`.
+- No issue or PR in verl-project/verl contains the error text ("already managed by another FSDP group", "lm_head.weight is shared").
+- No open PR names this script (`run_grpo_qwen3_5_2b_fsdp_turbo`), and none mentions `FSDP_APPLY_MODULES` or `fsdp_turbo_impl`.
+- Ten open PRs mention `tie_word_embeddings`: #9459, #9406, #9329, #7835, #4551, #4174, #7503, #7960, #7341 and #7483. Their file lists
+  were read on 2026-12-27. #9459, #9406 and #7835 change `verl/workers/engine/fsdp/transformer_impl.py`, and #7835 also
+  `verl/utils/fsdp_utils.py`. None of the ten changes this script or `verl/workers/engine/fsdp/fsdp_turbo_impl.py`.
 
 Query links are in the checklist below.
 
@@ -103,6 +108,12 @@ and CPU runs on an x86_64 runner on 2026-12-26.
 
 **Not run:** `pre-commit run --all-files`, and anything on an NPU or with FSDPTurbo itself.
 
+**Re-checked on 2026-12-27.** The job failed a third time with the same error on `main` `8cbf2fe2`. The branch was rebased onto
+`8cbf2fe2` and is now commit `a1744596`. Its script is byte-identical to the fork's previous head `16a454fe` (same git blob).
+`16a454fe` has the author date and the one-file, +5/−3 change of `fc0cf506`, the commit the 2026-12-26 checks ran on, which is no
+longer on the fork. So items 2 and 3 were not repeated. Repeated on `a1744596`: `bash -n` clean, and the two PR gates accept this
+title and this body.
+
 **The NPU check is the nightly job itself:** `nightlyCI_grpo_qwen3_5_2b_fsdp_turbo_vllm_ascend` (19:00 UTC wave of
 `.github/workflows/nightly_ascend.yml`, image `verl:latest-vllm-a3-ubuntu`). The job has no checking-script step, and the script uses
 `set -xeuo pipefail`, so its exit code is meaningful. After this change expect no `ValueError: Parameter 'lm_head.weight' is shared`,
@@ -110,7 +121,8 @@ and `Training Progress: 100%|██████████| 5/5`.
 
 **Not established.**
 
-- The job has not completed a training step on the torch 2.13 image. Everything after the first forward is unverified there: the
+- Nothing has changed since 2026-12-26: the job has not completed a training step on the torch 2.13 image. Everything after the first
+  forward is unverified there: the
   training steps, the weight sync through FSDPTurbo's `export_hf_weights`, and memory. The tied weight is 248,320 x 2,048, about
   1.0 GB in bf16. It is now held unsharded by the root unit for the root's forward, instead of by two units one after the other.
 - The job clones FSDPTurbo without a pin. The source read was gitcode HEAD `9ad2e036` (2026-12-26), which is later than the commit

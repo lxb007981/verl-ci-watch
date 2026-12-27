@@ -1,7 +1,9 @@
 # Pending fix branch — ci-fix/ascend-fsdp-turbo-tied-lm-head
 
 - **PR title (for the human to reuse):** `[ci, fsdp] fix: keep tied embed_tokens and lm_head in one FSDP unit in the Qwen3.5-2B FSDP-Turbo nightly`
-- **Branch:** `ci-fix/ascend-fsdp-turbo-tied-lm-head` (one commit, `fc0cf506`, on `origin/main` `8fcf000b`)
+- **Branch:** `ci-fix/ascend-fsdp-turbo-tied-lm-head` (one commit, `a1744596`, on `origin/main` `8cbf2fe2`; first pushed as `fc0cf506` on
+  `8fcf000b` on 2026-12-26; found at `16a454fe` on `3e5ad2c1` on 2026-12-27, moved outside the triage; rebased by the triage to
+  `a1744596` on 2026-12-27)
 - **Fork branch URL:** https://github.com/lxb007981/verl/tree/ci-fix/ascend-fsdp-turbo-tied-lm-head
 - **Compare link:** https://github.com/verl-project/verl/compare/main...lxb007981:ci-fix/ascend-fsdp-turbo-tied-lm-head
 - **PR body to reuse:** `state/pending-prs/ci-fix-ascend-fsdp-turbo-tied-lm-head.body.md` (no PR opened)
@@ -11,6 +13,10 @@
 
 ## Target jobs / runs
 
+- Job [160760139522](https://github.com/verl-project/verl/actions/runs/51994506828/job/160760139522), run
+  [51994506828](https://github.com/verl-project/verl/actions/runs/51994506828): the 2026-12-26 19:07 UTC wave, `main` `8cbf2fe2`, job node
+  `xxx.xxx.xxx.108`, CANN 9.3.0.P036, npu-smi 26.1.3, `torch 2.13.0+cpu`, `torch_npu 2.13.0.post1`, `vllm 0.34.0+empty`,
+  `vllm_ascend 0.34.0rc2.dev309+g47226b0b1`. Exit 1 after 10 min 25 s; no training step.
 - Job [160249097615](https://github.com/verl-project/verl/actions/runs/51833992812/job/160249097615), run
   [51833992812](https://github.com/verl-project/verl/actions/runs/51833992812): the 2026-12-25 19:07 UTC wave, `main` `8fcf000b`, job node
   `xxx.xxx.xxx.163`, CANN 9.3.0.P036, npu-smi 26.1.3, `torch 2.13.0+cpu`, `torch_npu 2.13.0.post1+dev20261216`,
@@ -35,8 +41,10 @@ stayed hidden until the CANN 9.3.0.P036 build.
 
 ## Fix
 
-`fc0cf506`: drop `model.language_model.embed_tokens:{}` and `lm_head:{}` from `FSDP_APPLY_MODULES`, so the tied weight stays in
-the root FSDP unit. Same layout as verl's `apply_fsdp2` for tied models (`_select_fsdp2_wrap_targets`).
+Drop `model.language_model.embed_tokens:{}` and `lm_head:{}` from `FSDP_APPLY_MODULES`, so the tied weight stays in
+the root FSDP unit. Same layout as verl's `apply_fsdp2` for tied models (`_select_fsdp2_wrap_targets`). The commit is `fc0cf506`,
+`16a454fe` or `a1744596` depending on the base; the script is the same git blob (`46f2dabf`) in `16a454fe` and `a1744596`
+(`fc0cf506` is no longer on the fork and was not re-read).
 
 ## Validation (2026-12-26, on `fc0cf506`, no NPU)
 
@@ -61,13 +69,36 @@ training steps, the weight sync through `export_hf_weights`, and memory with the
 
 **Supporting observation.** The sibling job `nightlyCI_grpo_qwen3_5_2b_fsdp2_vllm_ascend` (plain FSDP2, tied pair in the root unit)
 passed on the same image and commit: job [160224609863](https://github.com/verl-project/verl/actions/runs/51826316515/job/160224609863)
-in run [51826316515](https://github.com/verl-project/verl/actions/runs/51826316515).
+in run [51826316515](https://github.com/verl-project/verl/actions/runs/51826316515), and again on 2026-12-26 on `main` `8cbf2fe2`:
+job [160735955400](https://github.com/verl-project/verl/actions/runs/51986905954/job/160735955400) in run
+[51986905954](https://github.com/verl-project/verl/actions/runs/51986905954).
 
-## Duplicate-work checks (2026-12-26)
+## Duplicate-work checks (2026-12-26, repeated 2026-12-27)
 
 - No issue or PR in verl-project/verl contains "already managed by another FSDP group" or "lm_head.weight is shared".
 - No PR names `run_grpo_qwen3_5_2b_fsdp_turbo`; none mentions `FSDP_APPLY_MODULES`; "fsdp_turbo lm_head" has no open PR.
 - Open PRs mentioning `tie_word_embeddings`: #9459, #9406, #7835. None touches the nightly script or `fsdp_turbo_impl.py`.
+- 2026-12-27, same result. `tie_word_embeddings` now returns ten open PRs (#9459, #9406, #9329, #7835, #4551, #4174, #7503, #7960,
+  #7341, #7483); their file lists were read, and none changes the nightly script or `verl/workers/engine/fsdp/fsdp_turbo_impl.py`.
+  No open PR mentions `fsdp_turbo_impl`.
+
+## Update 2026-12-27: the job failed a third time, branch rebased
+
+- **Still failing.** The 2026-12-26 19:07 UTC wave: run [51994506828](https://github.com/verl-project/verl/actions/runs/51994506828), job
+  [160760139522](https://github.com/verl-project/verl/actions/runs/51994506828/job/160760139522), `main` `8cbf2fe2`. The script exports the
+  six-pattern plan (log line 1996 of `r51994506828_160760139522_nightlyCI_grpo_qwen3_5_2b_fsdp_turbo_vllm_ascend.log`), 17 lines carry
+  the error, and the frames are the same as on 2026-12-25 (`transformer_impl.py:1446` -> `_fsdp_state.py:210` -> `_fsdp_state.py:223`,
+  log lines 4150-4177). `Training Progress: 0%| 0/5` at log lines 3874 and 4231.
+- **Rebased onto `origin/main` `8cbf2fe2`** (3 commits behind): `16a454fe` -> `a1744596`, clean. The fork head had moved to
+  `16a454fe` on `3e5ad2c1` during 2026-12-26, outside the triage (commit date 11:43 +08:00); the record above named `fc0cf506`. The script
+  is the same git blob before and after. Pushed with `--force-with-lease`; the compare API reports 1 commit ahead, 0 behind, one file
+  with 5 insertions and 3 deletions.
+- **Checked again on `a1744596`:** `bash -n` clean; verl's `check_pr_title.py` and `check_pr_description.py` accept the prepared title and
+  body (run through a local wrapper, `data/2026-12-27/pr_gate.py`, that sets their variables in-process). The plan comparison and the CPU
+  reproduction of 2026-12-26 were not repeated: `fc0cf506`, the commit they ran on, is no longer on the fork; `16a454fe` has its author
+  date and the same one-file +5/−3 change, and the script blob is unchanged across the rebase.
+- **Not established, unchanged.** Nothing was run on an NPU or with FSDPTurbo. No training step has run on the torch 2.13 image with
+  either layout.
 
 ## Provenance note
 

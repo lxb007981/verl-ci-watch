@@ -23,7 +23,8 @@ Job [158868345925](https://github.com/verl-project/verl/actions/runs/51414909643
 `a0a9541f`, image `verl:latest-vllm-a3-ubuntu`: CANN 9.3.0-beta.2, `vllm 0.34.0+empty`, `vllm-ascend
 0.34.0rc2.dev285+g045f9af07`, `torch-npu 2.13.0.post1+dev20261216`). The `vLLMHttpServer` actor fails in
 `launch_server`, the driver raises `RayTaskError(ImportError)`, and the job exits 1 after 7 minutes, before any
-training step (log lines 5454 and 11343-11423).
+training step (log lines 5454 and 11343-11423). The same crash recurred on the 2026-12-25 and 2026-12-26 waves, with `main` still
+exporting the variable (jobs and commits under Test).
 
 **Cause.** The pin tracks the image's vLLM version by hand: #8525 moved it from 0.23.0 to 0.30.0 together with the
 0.30.0 stack. #9436 moved the Ascend vLLM images to 0.34.0 and did not touch this script. The image that
@@ -45,7 +46,7 @@ loaded the same vLLM-Ascend plugin code and trained 15/15 steps.
 **This fixes the observed crash only.** The job has not run a training step on this image yet, and no other VeOmni
 workflow has either: the last run of `e2e_ppo_trainer_veomni_vllm_ascend.yml` is from 2026-12-15.
 
-**Why this is not duplicating an existing PR** (checked 2026-12-24). No open issue or PR in verl-project/verl
+**Why this is not duplicating an existing PR** (checked 2026-12-24, and again on 2026-12-27 with the same result). No open issue or PR in verl-project/verl
 mentions `IterationDetails`. The only open PR that mentions `VLLM_VERSION` is #4470 (December 2025, FSDP LoRA weight
 update; unrelated). No open PR changes this script: of the open PRs matching `nightly_ci_ascend`, four change
 `.github/workflows/nightly_ascend.yml` (#9385, #8670, #8328, #8057) and none of their diffs mentions `VLLM_VERSION`;
@@ -80,11 +81,19 @@ git grep -n VLLM_VERSION                              # the script no longer app
 python3 tests/special_sanity/check_license.py --directories .   # exit 0 (it scans .py files only)
 ```
 
-The branch was rebased on 2026-12-26 and is now commit `b05e3cac`, one commit on `main` `8fcf000b`. The job failed again that
+The branch was rebased on 2026-12-26 to commit `b05e3cac`, one commit on `main` `8fcf000b`. The job failed again that
 night on the same import, with `main` still exporting the variable. Repeated on `b05e3cac`: `bash -n` clean, and
 `git diff origin/main --stat` is one file with one deletion. The script and the nightly workflow did not change on `main` between
 the two bases. The title and description checks above were repeated on 2026-12-26 with this title and body, and both accept. The
 license check was not repeated.
+
+Rebased again on 2026-12-27, onto `main` `8cbf2fe2`. The branch is now commit `a4411cb8`, and the script is byte-identical to
+`b05e3cac`'s (same git blob). The job failed that night for the third recorded time, on the same import: job
+[160760139192](https://github.com/verl-project/verl/actions/runs/51994506828/job/160760139192), run
+[51994506828](https://github.com/verl-project/verl/actions/runs/51994506828), 2026-12-26 19:07 UTC wave, `main` `8cbf2fe2`, CANN
+9.3.0.P036, `vllm 0.34.0+empty`, `vllm-ascend 0.34.0rc2.dev309+g47226b0b1`. It exited 1 after 5 min 54 s, before any training step.
+`main` `8cbf2fe2` still exports the variable (line 28 of the script). Repeated on `a4411cb8`: `bash -n` clean, and the two PR
+gates accept this title and this body.
 
 Read from the sources, not executed:
 
@@ -100,8 +109,9 @@ shell linter; the script was checked with `bash -n` only.
 **The NPU check is the nightly job itself:** `nightlyCI_grpo-qwen3-30b-veomni-fsdp_ascend` (19:00 UTC wave of
 `.github/workflows/nightly_ascend.yml`, on `verl:latest-vllm-a3-ubuntu`). What to look for in its log after this
 change: no `ImportError: cannot import name 'IterationDetails'`, and `Training Progress: 100%|██████████| 15/15` in
-the training step. The job has no checking-script step, so read the log and not only the conclusion: the script pipes
-the trainer into `tee` without `pipefail`.
+the training step. The script runs under `set -xo pipefail` (line 1, since #9169), so the job's exit code follows the
+trainer's: all three failures above exited 1. The job has no checking-script step, so a green conclusion means the
+trainer exited 0, and the progress line is still worth reading.
 
 **Not established.**
 
@@ -110,8 +120,10 @@ the trainer into `tee` without `pipefail`.
   `grpo_qwen3_5_2b_fsdp_turbo_vllm`) die in vLLM's profile run with `EZ9999 ... The UB address accessed by the VEC
   instruction is not aligned`, in vLLM-Ascend's sampler ([158782155461](https://github.com/verl-project/verl/actions/runs/51390100788/job/158782155461),
   [158823354581](https://github.com/verl-project/verl/actions/runs/51401961058/job/158823354581),
-  [158868345317](https://github.com/verl-project/verl/actions/runs/51414909643/job/158868345317)). That is unrelated to
-  this variable, and this job has not reached its own profile run yet.
+  [158868345317](https://github.com/verl-project/verl/actions/runs/51414909643/job/158868345317)). That was the image's first night.
+  On the CANN 9.3.0.P036 build the sibling vLLM jobs complete their 15 steps (2026-12-26 waves: the PPO and GSPO-30B jobs trained
+  15/15; the GSPO-8B, Qwen3-VL and Qwen3.5-2B FSDP2 jobs are green by conclusion). The `EZ9999` crash is unrelated to this variable, and this
+  job has not reached its own profile run yet.
 - Two version conflicts that pip reports after the job's install step are left as they are:
   - The job installs `transformers==5.16.1` (what VeOmni's `pyproject.toml` asks pip users for), while vLLM-Ascend
     0.34.0 pins `==5.19.0`. vLLM 0.34.0 itself allows `>=5.16.1, <5.23.0`. #9436 moved
