@@ -51,18 +51,44 @@ bin/daily.sh --since-hours 54 --label backfill-test   # wide window, dated dir
 bin/daily.sh --collect-only                           # collection dry-run
 ```
 
-## Deployment A: GitHub Actions (no server needed)
+## Deployment with server cron and GitHub Actions
 
-The kit is itself a git repo with a ready workflow
-(`.github/workflows/daily.yml`). It schedules a daily **22:30 UTC = 06:30 Asia/Shanghai** run
-plus two safety-net slots (23:30 / 00:30 UTC) that no-op via a guard step once
-the day's report exists — GitHub's scheduler is best-effort and has dropped a
-slot outright (2026-08-26). A report left by a failed analysis does not count
-as done, so the later slots also retry it. Plus a manual `workflow_dispatch`
-(with `since-hours` / `label` inputs) for tests and backfills. The ephemeral
-runner loses nothing: the workflow commits
-`state/` and `reports/` back to this repo after every run; `data/`, `logs/`,
-`work/` are gitignored.
+The server runs `bin/dispatch.sh` at **06:30, 07:30 and 08:30 Asia/Shanghai**.
+It dispatches `.github/workflows/daily.yml` on `main` with `scheduled=true`.
+Each run checks the latest branch for today's report. A healthy report skips
+the work. A missing report or one containing `Analysis stage FAILED` allows a
+retry. Manual runs default to `scheduled=false` for tests and backfills.
+GitHub Actions runs the watch and commits `state/` and `reports/` back to this
+repo. The runner discards `data/`, `logs/` and `work/` after each run.
+
+### Server setup
+
+Install the script as the cron user on a host running Bash and curl. The
+cron daemon must use Asia/Shanghai time for the entry below.
+
+```bash
+umask 077
+mkdir -p ~/.local/bin ~/.local/state ~/.config/verl-ci-watch
+install -m 700 bin/dispatch.sh ~/.local/bin/verl-ci-watch.sh
+touch ~/.config/verl-ci-watch/token
+chmod 600 ~/.config/verl-ci-watch/token
+```
+
+Add this line once with `crontab -e`.
+
+```cron
+30 6,7,8 * * * "$HOME/.local/bin/verl-ci-watch.sh" >> "$HOME/.local/state/verl-ci-watch.log" 2>&1
+```
+
+Push the workflow change to `main` before filling in the token. Create a
+fine-grained GitHub personal access token for `lxb007981/verl-ci-watch`
+with [Actions write access](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event).
+Use `nano ~/.config/verl-ci-watch/token` on the server to save just the raw
+token on one line. An empty file pauses dispatches. Cron reads the file on
+each invocation. Check `tail ~/.local/state/verl-ci-watch.log` for dispatch
+status and GitHub Actions for the run result.
+
+### GitHub Actions setup
 
 One-time setup on the kit repo:
 
@@ -88,12 +114,8 @@ gh run watch
 
 Notes:
 
-- GitHub cron is UTC-only and may fire a few minutes late — fine here, since
-  the last nightly wave can itself run until ~22:15 UTC. Slots can also be
-  dropped entirely under load; that is what the safety-net crons are for
-  (backfill a missed day with `gh workflow run daily.yml -f since-hours=36`).
-- Scheduled workflows auto-disable after 60 days without repo activity; the
-  daily state commits keep the repo active.
+- If the server misses all three slots, backfill with
+  `gh workflow run daily.yml -f since-hours=36`.
 - Private-repo usage: a ~45 min/day run ≈ 1.4k Actions minutes/month, inside
   the free 2k tier. A public kit repo would be unlimited, at the cost of
   publishing your reports.

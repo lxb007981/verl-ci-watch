@@ -1,19 +1,12 @@
 name: nightly-verl-ci-watch
 
 on:
-  schedule:
-    # GitHub cron is UTC: 22:30 UTC == 06:30 Asia/Shanghai (GMT+8).
-    # verl's nightly_ascend last wave (19:00 UTC) has a 180-min job timeout,
-    # so runs can finish as late as ~22:15 UTC — don't fire earlier.
-    - cron: "30 22 * * *"
-    # Safety nets (07:30 and 08:30 UTC+8): GitHub's scheduler is best-effort and
-    # can delay or drop a slot entirely (it dropped 2026-08-26 22:30 UTC). The
-    # guard step below turns these into cheap no-ops once the day's report
-    # exists, so only the first healthy slot does any work.
-    - cron: "30 23 * * *"
-    - cron: "30 0 * * *"
   workflow_dispatch:
     inputs:
+      scheduled:
+        description: "Skip if today's report is healthy (used by server cron)"
+        type: boolean
+        default: false
       since-hours:
         description: "Look-back window in hours (default 26)"
         default: "26"
@@ -42,14 +35,14 @@ jobs:
       CLAUDE_MODEL: ${{ secrets.CLAUDE_MODEL }} # optional model override (empty = gateway default)
     steps:
       - uses: actions/checkout@v4
+        with:
+          # A queued retry needs the report committed by the preceding run.
+          ref: ${{ inputs.scheduled && github.ref || '' }}
 
-      # Idempotency guard for the safety-net cron slots (schedule only; manual
-      # dispatch always runs). TZ=Asia/Shanghai, so `date +%F` is the report
-      # label. A report left by a failed analysis ("Analysis stage FAILED")
-      # does NOT count as done — later slots retry it, that's their second job.
+      # Later cron slots retry missing reports and failed analyses.
       - name: Skip if today's report already exists
         id: guard
-        if: github.event_name == 'schedule'
+        if: inputs.scheduled
         run: |
           REPORT="reports/$(date +%F).md"
           if [ -f "$REPORT" ] && ! grep -q 'Analysis stage FAILED' "$REPORT"; then
