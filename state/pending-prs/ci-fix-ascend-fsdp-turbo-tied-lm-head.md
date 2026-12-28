@@ -9,10 +9,19 @@
 - **PR body to reuse:** `state/pending-prs/ci-fix-ascend-fsdp-turbo-tied-lm-head.body.md` (no PR opened)
 - **Prepared and pushed:** 2026-12-26. One file, 5 insertions, 3 deletions.
 - **Signature:** `nightlyCI_grpo_qwen3_5_2b_fsdp_turbo_vllm_ascend::valueerror-parameter-lm-head-weight-shared-with-a-parameter-already-managed-by-another-fsdp-group`
-- **Verdict:** `VERL_BUG`
+- **Verdict:** `KNOWN` since 2026-12-29 (was `VERL_BUG` until 2026-12-27). Upstream PR
+  [verl-project/verl#9595](https://github.com/verl-project/verl/pull/9595) makes the same change; see the last section.
+- **Status: ON HOLD.** Do not open a PR from this branch while #9595 is open. Not rebased and not pushed on 2026-12-29.
 
 ## Target jobs / runs
 
+- Job [161966669864](https://github.com/verl-project/verl/actions/runs/52365110815/job/161966669864), run
+  [52365110815](https://github.com/verl-project/verl/actions/runs/52365110815): the 2026-12-28 19:07 UTC wave, `main` `5b337616`, job node
+  `xxx.xxx.xxx.163`, CANN 9.3.0.P036, npu-smi 26.1.3, `torch 2.13.0+cpu`, `torch_npu 2.13.0.post1`, `vllm 0.34.0+empty`,
+  `vllm_ascend 0.34.0rc2.dev315+g3a0a53115`. Exit 1 after 10 min 58 s; no training step.
+- Job [161281424054](https://github.com/verl-project/verl/actions/runs/52157172114/job/161281424054), run
+  [52157172114](https://github.com/verl-project/verl/actions/runs/52157172114): the 2026-12-27 19:06 UTC wave, `main` `8cbf2fe2`, job node
+  `xxx.xxx.xxx.203`, CANN 9.3.0.P036, `torch 2.13.0+cpu`, `vllm 0.34.0+empty`, `vllm_ascend 0.34.0rc2.dev315+g3a0a53115`. Exit 1; no training step.
 - Job [160760139522](https://github.com/verl-project/verl/actions/runs/51994506828/job/160760139522), run
   [51994506828](https://github.com/verl-project/verl/actions/runs/51994506828): the 2026-12-26 19:07 UTC wave, `main` `8cbf2fe2`, job node
   `xxx.xxx.xxx.108`, CANN 9.3.0.P036, npu-smi 26.1.3, `torch 2.13.0+cpu`, `torch_npu 2.13.0.post1`, `vllm 0.34.0+empty`,
@@ -99,6 +108,63 @@ job [160735955400](https://github.com/verl-project/verl/actions/runs/51986905954
   date and the same one-file +5/−3 change, and the script blob is unchanged across the rebase.
 - **Not established, unchanged.** Nothing was run on an NPU or with FSDPTurbo. No training step has run on the torch 2.13 image with
   either layout.
+
+## Update 2026-12-29: superseded upstream by PR #9595, branch ON HOLD
+
+- **Still failing, fifth night in a row.** The 2026-12-28 19:07 UTC wave: run [52365110815](https://github.com/verl-project/verl/actions/runs/52365110815),
+  job [161966669864](https://github.com/verl-project/verl/actions/runs/52365110815/job/161966669864), `main` `5b337616`. The script exports the
+  six-pattern plan (log line 1995 of `r52365110815_161966669864_nightlyCI_grpo_qwen3_5_2b_fsdp_turbo_vllm_ascend.log`), `Training Progress: 0%| 0/5`
+  is at log lines 3923 and 4172, and 17 lines carry the same `ValueError` (first worker error at line 4170, the trainer's at 5221). The
+  frames are unchanged (`transformer_impl.py:1446` -> `_fsdp_state.py:210` -> `_fsdp_state.py:223`, log lines 4143–4170). No NPU,
+  HCCL or driver error. `main` `5b337616` still lists both modules (`run_grpo_qwen3_5_2b_fsdp_turbo_npu.sh:44–49`).
+- **The fourth night, read tonight.** The 2026-12-27 19:06 UTC wave: run [52157172114](https://github.com/verl-project/verl/actions/runs/52157172114),
+  job [161281424054](https://github.com/verl-project/verl/actions/runs/52157172114/job/161281424054), `main` `8cbf2fe2`, the same image as
+  tonight. 17 error lines, `0/5` at log lines 3953 and 4487, exit 1 at line 5355 (log `ref-r52157172114_161281424054_...log`, fetched by hand).
+  The 2026-12-28 triage run read this wave and updated the PR body before it exited 1. It wrote no report, audit record or memory entry.
+- **Upstream now has the fix: [verl-project/verl#9595](https://github.com/verl-project/verl/pull/9595)**,
+  `[docker, ci] fix: update CANN images and repair Ascend training tests`. Opened 2026-12-28 08:52 UTC by renjunying2, one commit `a4d0511b`,
+  open, not a draft, approved by wucong25 at 11:19 and 11:20 UTC, mergeable. Its only check that is not green is `license/cla`, pending:
+  "Contributor License Agreement is not signed yet". Of its six files, three are Ascend Dockerfiles and three are scripts:
+  - `tests/special_npu/nightly_ci_ascend/run_grpo_qwen3_5_2b_fsdp_turbo_npu.sh`: removes the same two entries. The resulting
+    `FSDP_APPLY_MODULES` has the same four patterns as this branch (its blob `a48cb0c9bc3`, this branch's `46f2dabf`). Only the
+    comment text differs, and #9595 also deletes the stale `# dependency:` line at the top.
+  - `tests/special_npu/run_qwen3_5_2b_fsdp_turbo.sh`: the same change in the E2E script, which this branch does not touch. The PR
+    body cites this job's first occurrence, job [159652827336](https://github.com/verl-project/verl/actions/runs/51649849308/job/159652827336).
+  - The VeOmni nightly script: see the other record.
+- **Correction: the E2E script is not orphaned.** The PR body says no workflow runs it. It is step-02 of the VLM job of
+  `e2e_ascend.yml` (line 238). `precision-test-npu.yml` ("Precision tests (Ascend)") calls that workflow for PRs, and the step fails
+  the same way on `main`: job [160407714227](https://github.com/verl-project/verl/actions/runs/51877625469/job/160407714227) in run
+  [51877625469](https://github.com/verl-project/verl/actions/runs/51877625469) (2026-12-26, the head of PR #9513 merged into `main`
+  `8fcf000b`). Six-pattern plan at log line 4502, 17 error lines from 6565, `0/1` steps, exit 1. So this bug also turns PR CI red,
+  outside the nightly this watch reads. Log fetched tonight: `ref-r51877625469_160407714227_e2e_ascend_vlm_main.log`.
+- **What #9595's own CI ran on an NPU.** Run [52260451486](https://github.com/verl-project/verl/actions/runs/52260451486), job
+  [161734808310](https://github.com/verl-project/verl/actions/runs/52260451486/job/161734808310) ("E2E Ascend testing for RL training
+  scenarios of VLM models"), passed in 22 min 55 s. It checked out the PR head merged into `main` `414dbe46` (`5a581a22`), on CANN
+  9.3.0.P036, `torch 2.13.0+cpu`, `torch_npu 2.13.0.post1`, `vllm 0.34.0+empty`, `vllm_ascend 0.34.0rc2.dev315+g3a0a53115`: the stack
+  tonight's nightly ran. Step-02 exported the four-pattern plan and reached `Training Progress: 100%|██████████| 1/1 [00:55<00:00, 55.96s/it]`.
+  That log has no duplicate-parameter error, no traceback and no NPU error code, and `timing_s/update_weights` is 5.87 s. Log fetched
+  tonight: `ref-r52260451486_161734808310_e2e_ascend_vlm_pr9595.log`.
+- **The limit of that evidence.** The step had no training signal. `critic/score/mean` is `0.0` and `response_length/mean` is `128.0`
+  with `clip_ratio 1.0` (the script's default `MAX_RESPONSE_LENGTH=128`), so `actor/pg_loss`, `actor/grad_norm` and `actor/kl_loss` are
+  all exactly `0.0`. The plain-FSDP2 step before it in the same job had one (`critic/score/mean 0.287`, `actor/grad_norm 0.383`). The
+  pass shows that the four-pattern plan builds under FSDPTurbo on torch 2.13 and runs one generation, log-prob pass, update and weight
+  sync. It does not show a non-zero gradient reaching the tied weight through FSDPTurbo. The CPU reproduction of 2026-12-26 is still
+  the only gradient check.
+- **Branch on hold, not pushed.** It stays at `a1744596` on `8cbf2fe2`. `main` has moved 5 commits, to `5b337616`, and neither
+  FSDP-Turbo script changed in between, so the branch would still apply cleanly. Do not open a PR from it while #9595 is open. If
+  #9595 is closed without merging, rebase first and repeat the duplicate-work checks. Once #9595 merges, the branch is superseded:
+  do not open a PR from it. Checked tonight without pushing: verl's `check_pr_title.py` and `check_pr_description.py` accept the
+  prepared title and the amended body (run through a local wrapper, `data/2026-12-29/pr_gate.py`). `bash -n` is clean on the
+  script at `a1744596`, and the branch is still the one-file change against `8cbf2fe2` (5 insertions, 3 deletions).
+- **Still not established.** The nightly job has not completed a training step on the torch 2.13 image: five nights, `0/5` each.
+  After #9595 is on `main`, read the job's log for `Training Progress 5/5`.
+- **Duplicate-work checks, repeated 2026-12-29.** No issue carries the error text. `tie_word_embeddings` returns the same ten open
+  PRs. No PR's text names the nightly script or mentions `FSDP_APPLY_MODULES` or `fsdp_turbo_impl`. The title and body of #9595 name
+  neither the error text nor the variable, and text search does not see diffs: #9595 surfaced through the VeOmni job's terms
+  (`IterationDetails`, `VLLM_VERSION`), not through this signature's.
+- **Sibling still green.** `nightlyCI_grpo_qwen3_5_2b_fsdp2_vllm_ascend` passed tonight on the same commit: job
+  [161928555507](https://github.com/verl-project/verl/actions/runs/52353976951/job/161928555507) in run
+  [52353976951](https://github.com/verl-project/verl/actions/runs/52353976951).
 
 ## Provenance note
 

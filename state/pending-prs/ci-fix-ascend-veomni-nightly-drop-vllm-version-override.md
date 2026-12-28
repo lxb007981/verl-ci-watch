@@ -9,7 +9,9 @@
 - **Prepared and pushed:** 2026-12-24. At that time the fork head was `3189d21e` (`ls-remote`) and the compare API reported 1 commit
   ahead, 0 behind, one file with 1 deletion. No PR existed from the branch (`gh pr list --head`, all states).
 - **Signature:** `nightlyCI_grpo-qwen3-30b-veomni-fsdp_ascend::importerror-cannot-import-name-iterationdetails-from-vllm-v1-core-sched-output`
-- **Verdict:** `VERL_BUG`
+- **Verdict:** `KNOWN` since 2026-12-29 (was `VERL_BUG` until 2026-12-27). Upstream PR
+  [verl-project/verl#9595](https://github.com/verl-project/verl/pull/9595) makes the same change; see the last dated section.
+- **Status: ON HOLD.** Do not open a PR from this branch while #9595 is open. Not rebased and not pushed on 2026-12-29.
 
 ## Target job / run
 
@@ -134,6 +136,47 @@ Megatron+vLLM job is 5-7% lower at equal response length (details in `reports/20
 - **Still not established.** The job has not reached a training step on this image. On the same image five other vLLM nightly jobs
   completed their steps on 2026-12-26 (PPO 15/15, GSPO-30B 15/15, both read; GSPO-8B, Qwen3-VL and Qwen3.5-2B FSDP2 green by conclusion), so the
   `EZ9999` profile-run crash below is less likely to be the next blocker. Neither is verified for this job.
+
+## Update 2026-12-29: superseded upstream by PR #9595, branch ON HOLD
+
+- **Still failing; 5th recorded failure, sixth night in a row by the waves.** The 2026-12-28 19:07 UTC wave: run [52365110815](https://github.com/verl-project/verl/actions/runs/52365110815),
+  job [161966670456](https://github.com/verl-project/verl/actions/runs/52365110815/job/161966670456), `main` `5b337616`, job node
+  `xxx.xxx.xxx.127`, CANN 9.3.0.P036, npu-smi 26.1.3, `torch 2.13.0+cpu`, `torch_npu 2.13.0.post1`, `transformers 5.16.1`, `veomni 0.1.12`,
+  `vllm 0.34.0+empty`, `vllm-ascend 0.34.0rc2.dev315+g3a0a53115`. Exit 1 after 6 min 12 s. The log has no `Training Progress` line, so
+  no step ran. The script still exports the variable (`+ export VLLM_VERSION=0.30.0`, log line 5451 of
+  `r52365110815_161966670456_nightlyCI_grpo-qwen3-30b-veomni-fsdp_ascend.log`) and the import fails at the same place (lines 11466–11468,
+  reached through `_ensure_global_patch` -> `adapt_patch` -> `patch_balance_schedule`, lines 11455–11465). `main` `5b337616` still has
+  the line (line 28 of the script).
+- **Back-fill: the 4th recorded failure, read tonight.** The 2026-12-27 19:06 UTC wave: run [52157172114](https://github.com/verl-project/verl/actions/runs/52157172114),
+  job [161281424481](https://github.com/verl-project/verl/actions/runs/52157172114/job/161281424481), `main` `8cbf2fe2`, job node
+  `xxx.xxx.xxx.116`, the same image as tonight. The export at log line 5449, the import error at lines 11450–11451, exit 1 at line 11493,
+  no training step (log `ref-r52157172114_161281424481_...log`, fetched by hand). No report covered that night: the 2026-12-28 triage
+  run exited 1.
+- **Upstream now has the fix: [verl-project/verl#9595](https://github.com/verl-project/verl/pull/9595)**,
+  `[docker, ci] fix: update CANN images and repair Ascend training tests`. Opened 2026-12-28 08:52 UTC by renjunying2, one commit `a4d0511b`,
+  open, not a draft, approved by wucong25 at 11:19 and 11:20 UTC, mergeable. Its only check that is not green is `license/cla`, pending:
+  "Contributor License Agreement is not signed yet". It deletes the same export and leaves the same file as this branch: both change
+  the script from git blob `f8deaed4dea` to `f03e13749f3`. Its PR body names the job and the failing import. Its other five files are
+  the two FSDP-Turbo scripts (see the other record) and three Ascend Dockerfiles, whose CANN base moves from `20261222201300` to
+  `20261224174000`. After it merges, this job runs a new image as well as a new script.
+- **What #9595's own CI ran for this change: nothing.** The script runs only in the nightly workflow. In the PR's CI, run
+  [52260451486](https://github.com/verl-project/verl/actions/runs/52260451486), every leaf E2E job was skipped,
+  `e2e_ppo_trainer_veomni_vllm_ascend` among them, and `e2e_ascend.yml` has no VeOmni step. The PR body claims no run either. The log
+  analysis of 2026-12-24 is still the evidence for this half of #9595.
+- **Branch on hold, not pushed.** It stays at `a4411cb8` on `8cbf2fe2`. `main` has moved 5 commits, to `5b337616`, and the script did
+  not change in between, so the branch would still apply cleanly. Do not open a PR from it while #9595 is open. If #9595 is closed
+  without merging, rebase first and repeat the duplicate-work checks. Once #9595 merges, the branch is superseded: do not open a PR
+  from it. Checked tonight without pushing: verl's `check_pr_title.py` and `check_pr_description.py` accept the prepared title and
+  the amended body (run through a local wrapper, `data/2026-12-29/pr_gate.py`). `bash -n` is clean on the script at `a4411cb8`,
+  and the branch is still the one-file change against `8cbf2fe2` (1 deletion).
+- **Still not established.** The job has not reached a training step on this image: five recorded failures, its first and four since,
+  and six nights in a row by the waves (the 2026-12-24 wave was not read). After #9595 is
+  on `main`, read the job's log for `Training Progress: 100%|██████████| 15/15`.
+- **Duplicate-work checks, repeated 2026-12-29.** `gh search prs IterationDetails` now returns #9595 and nothing else. The open PRs
+  that mention `VLLM_VERSION` are #9595, #4470, #6212 and #8610. No issue mentions `IterationDetails`. No PR's text names the script.
+  The last recorded check, on 2026-12-27, found nothing because #9595 did not exist yet: it was opened on 2026-12-28 08:52 UTC.
+- **Not covered by #9595 or by this branch:** `examples/grpo_trainer/run_qwen3_30b_veomni.sh:26` still exports `VLLM_VERSION=0.23.0`
+  on `main` `5b337616`. #9595's six files do not include it.
 
 ## Follow-ups for the human (not addressed)
 

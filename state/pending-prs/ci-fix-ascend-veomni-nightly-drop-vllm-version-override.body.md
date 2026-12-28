@@ -1,6 +1,12 @@
 > Branch auto-prepared by the nightly Ascend CI triage (log analysis only,
 > no NPU validation). PR to be opened by a human after review.
 
+> [!IMPORTANT]
+> **On hold since 2026-12-29. Do not open a PR from this branch while
+> [verl-project/verl#9595](https://github.com/verl-project/verl/pull/9595) is open.** That PR, opened 2026-12-28, deletes the same
+> line from this script, and its result is the same file. A PR from this branch would duplicate it. The text below is kept as the
+> analysis behind the change. See "Re-checked on 2026-12-29" under Test.
+
 ### What does this PR do?
 
 Removes a stale version override from `tests/special_npu/nightly_ci_ascend/run_grpo_qwen3_30b_veomni_fsdp.sh`, so
@@ -23,7 +29,7 @@ Job [158868345925](https://github.com/verl-project/verl/actions/runs/51414909643
 `a0a9541f`, image `verl:latest-vllm-a3-ubuntu`: CANN 9.3.0-beta.2, `vllm 0.34.0+empty`, `vllm-ascend
 0.34.0rc2.dev285+g045f9af07`, `torch-npu 2.13.0.post1+dev20261216`). The `vLLMHttpServer` actor fails in
 `launch_server`, the driver raises `RayTaskError(ImportError)`, and the job exits 1 after 7 minutes, before any
-training step (log lines 5454 and 11343-11423). The same crash recurred on the 2026-12-25 and 2026-12-26 waves, with `main` still
+training step (log lines 5454 and 11343-11423). The same crash recurred on every wave since, through 2026-12-28, with `main` still
 exporting the variable (jobs and commits under Test).
 
 **Cause.** The pin tracks the image's vLLM version by hand: #8525 moved it from 0.23.0 to 0.30.0 together with the
@@ -46,12 +52,19 @@ loaded the same vLLM-Ascend plugin code and trained 15/15 steps.
 **This fixes the observed crash only.** The job has not run a training step on this image yet, and no other VeOmni
 workflow has either: the last run of `e2e_ppo_trainer_veomni_vllm_ascend.yml` is from 2026-12-15.
 
-**Why this is not duplicating an existing PR** (checked 2026-12-24, and again on 2026-12-27 with the same result). No open issue or PR in verl-project/verl
-mentions `IterationDetails`. The only open PR that mentions `VLLM_VERSION` is #4470 (December 2025, FSDP LoRA weight
-update; unrelated). No open PR changes this script: of the open PRs matching `nightly_ci_ascend`, four change
+**Duplicate-work checks. No longer clear: PR #9595 makes this change.** verl's contribution policy asks why a PR is not a duplicate.
+The answer today is that this branch is one. The record below is what the searches found from 2026-12-24 to 2026-12-27, before #9595
+was opened on 2026-12-28: no open issue or PR in verl-project/verl
+mentions `IterationDetails`. The open PRs that mention `VLLM_VERSION` are #4470, #6212 and #8610 (LoRA weight update, Ulysses SP and
+distillation by title; none removes the override; an earlier version of this text named only #4470). No open PR changes this script:
+of the open PRs matching `nightly_ci_ascend`, four change
 `.github/workflows/nightly_ascend.yml` (#9385, #8670, #8328, #8057) and none of their diffs mentions `VLLM_VERSION`;
 none of the open PRs with `veomni` in the title changes a file under `tests/special_npu` or the nightly workflow.
 Query links are in the checklist below.
+
+**What #9595 is.** `[docker, ci] fix: update CANN images and repair Ascend training tests`, open, approved, waiting on the author's
+CLA. It deletes the same `export` line, so the script ends as the same git blob (`f03e13749f3`) as on this branch. It also moves the
+Ascend Dockerfiles to a newer CANN base image, so this job will run on a new image once it merges.
 
 ### Checklist Before Starting
 
@@ -61,7 +74,8 @@ Query links are in the checklist below.
   [is:pr is:open VLLM_VERSION](https://github.com/verl-project/verl/pulls?q=is%3Apr+is%3Aopen+VLLM_VERSION),
   [is:pr is:open nightly_ci_ascend](https://github.com/verl-project/verl/pulls?q=is%3Apr+is%3Aopen+nightly_ci_ascend),
   [is:pr is:open veomni in:title](https://github.com/verl-project/verl/pulls?q=is%3Apr+is%3Aopen+veomni+in%3Atitle).
-  None changes this script or fixes this failure.
+  As of 2026-12-27, none changes this script or fixes this failure. On 2026-12-29 the `IterationDetails` query returns only #9595,
+  which does both.
 - [x] Format the PR title as `[{modules}] {type}: {description}` (This will be checked by the CI)
   - `[ci, veomni] fix: drop the stale VLLM_VERSION override from the Ascend nightly script`
   - No API change, so no `[BREAKING]`.
@@ -95,6 +109,21 @@ Rebased again on 2026-12-27, onto `main` `8cbf2fe2`. The branch is now commit `a
 `main` `8cbf2fe2` still exports the variable (line 28 of the script). Repeated on `a4411cb8`: `bash -n` clean, and the two PR
 gates accept this title and this body.
 
+**Re-checked on 2026-12-29. The job failed twice more with the same error.** No report covered the 2026-12-27 waves, so that
+night's log was read tonight: job [161281424481](https://github.com/verl-project/verl/actions/runs/52157172114/job/161281424481), run
+[52157172114](https://github.com/verl-project/verl/actions/runs/52157172114), `main` `8cbf2fe2`. And it failed on 2026-12-28: job
+[161966670456](https://github.com/verl-project/verl/actions/runs/52365110815/job/161966670456), run
+[52365110815](https://github.com/verl-project/verl/actions/runs/52365110815), `main` `5b337616`, CANN 9.3.0.P036, `vllm 0.34.0+empty`,
+`vllm-ascend 0.34.0rc2.dev315+g3a0a53115`. It exited 1 after 6 min 12 s, before any training step. `main` `5b337616` still has the
+line. `main` moved 5 commits since the branch's parent and the script did not change, and #9595 now carries the same deletion, so the
+branch was not rebased or pushed. It is still commit `a4411cb8`. Nothing was re-run on the branch tonight. Repeated tonight:
+`bash -n` on the script at `a4411cb8` is clean, and verl's `check_pr_title.py` and `check_pr_description.py` accept this title and
+this body as amended.
+
+**What an NPU has shown for this change: nothing.** The script runs only in the nightly workflow. #9595's own CI skipped every leaf
+E2E job, and `e2e_ascend.yml` has no VeOmni step. The evidence for the deletion is still the log analysis and the vLLM and vLLM-Ascend
+sources listed below.
+
 Read from the sources, not executed:
 
 - vLLM-Ascend at `045f9af07` (the commit in the image), `vllm_ascend/core/scheduler_output.py` lines 18-19:
@@ -115,7 +144,10 @@ trainer exited 0, and the progress line is still worth reading.
 
 **Not established.**
 
-- Whether anything else in this job breaks on the new image after this point. The job died before its first step.
+- Whether anything else in this job breaks on the new image after this point. The job died before its first step on six nights in
+  a row by the waves (2026-12-23 to 2026-12-28), five of them read.
+- #9595 also moves the Ascend Dockerfiles to a newer CANN base image. Once it merges, this job's first run is on a new image as
+  well as a new script, so a later failure of this job need not have this cause.
 - On the same image, three other vLLM nightly jobs (`grpo_qwen3_vl_8b_Instruct_fsdp2_vllm`, `grpo_qwen3_5_2b_fsdp2_vllm`,
   `grpo_qwen3_5_2b_fsdp_turbo_vllm`) die in vLLM's profile run with `EZ9999 ... The UB address accessed by the VEC
   instruction is not aligned`, in vLLM-Ascend's sampler ([158782155461](https://github.com/verl-project/verl/actions/runs/51390100788/job/158782155461),

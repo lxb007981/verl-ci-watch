@@ -1,11 +1,19 @@
 > Branch auto-prepared by the nightly Ascend CI triage (log analysis only,
 > no NPU validation). PR to be opened by a human after review.
 
+> [!IMPORTANT]
+> **On hold since 2026-12-29. Do not open a PR from this branch while
+> [verl-project/verl#9595](https://github.com/verl-project/verl/pull/9595) is open.** That PR, opened 2026-12-28, removes the same
+> two entries from this script and also fixes the E2E script `tests/special_npu/run_qwen3_5_2b_fsdp_turbo.sh`. A PR from this branch
+> would duplicate it. The text below is kept as the analysis behind the change. See "Re-checked on 2026-12-29" under Test.
+
 ### What does this PR do?
 
 Fixes `nightlyCI_grpo_qwen3_5_2b_fsdp_turbo_vllm_ascend`, the FSDP-Turbo job of `nightly_ci_ascend`. Its workers raise the
-error below at the engine's first forward, and the job exits 1 before its first training step. Four nights in a row:
+error below at the engine's first forward, and the job exits 1 before its first training step. Five nights in a row:
 
+- job [161966669864](https://github.com/verl-project/verl/actions/runs/52365110815/job/161966669864), run
+  [52365110815](https://github.com/verl-project/verl/actions/runs/52365110815): 2026-12-28 19:07 UTC wave, `main` `5b337616`
 - job [161281424054](https://github.com/verl-project/verl/actions/runs/52157172114/job/161281424054), run
   [52157172114](https://github.com/verl-project/verl/actions/runs/52157172114): 2026-12-27 19:07 UTC wave, `main` `8cbf2fe2`
 - job [160760139522](https://github.com/verl-project/verl/actions/runs/51994506828/job/160760139522), run
@@ -20,9 +28,9 @@ File ".../torch/distributed/fsdp/_fully_shard/_fsdp_state.py", line 223, in _val
 ValueError: Parameter 'lm_head.weight' is shared with a parameter already managed by another FSDP group. For shared/tied parameters, use fully_shard([module_a, module_b]) to place them in the same FSDP group.
 ```
 
-All four ran on image `verl:latest-vllm-a3-ubuntu` with CANN 9.3.0.P036 and `torch 2.13.0+cpu`. In the 2026-12-27 job all 16 worker
-tracebacks come from `actor_rollout_ref_compute_log_prob`, the engine's first forward. The actor is given the same strategy and the
-same plan as the reference. The job was last green on 2026-12-22
+All five ran on image `verl:latest-vllm-a3-ubuntu` with CANN 9.3.0.P036 and `torch 2.13.0+cpu`. In the 2026-12-27 and 2026-12-28 jobs
+all 16 worker tracebacks come from `actor_rollout_ref_compute_log_prob`, the engine's first forward. The actor is given the same strategy
+and the same plan as the reference. The job was last green on 2026-12-22
 (job [157949275005](https://github.com/verl-project/verl/actions/runs/51144710825/job/157949275005), `main` `4323e8ec`), before the
 image moved to the vLLM 0.34.0 / torch 2.13 stack. The script is unchanged since 2026-11-09 (#8561).
 
@@ -54,10 +62,11 @@ so its tied pair sits in the root unit. It passed on both `main` commits above: 
 [51826316515](https://github.com/verl-project/verl/actions/runs/51826316515), 2026-12-25 18:04 UTC wave (on `8fcf000b`). Its engine is not FSDPTurbo,
 so this is evidence for the layout, not for this job's path.
 
-**Why this is not duplicating an existing PR.** Text searches were run from 2026-12-26 to 2026-12-28. They do not see diffs, so on
-2026-12-28 the file lists of the open PRs were read as well.
+**Duplicate-work checks. No longer clear: PR #9595 makes this change.** The record below is what the text and file-list searches
+found from 2026-12-26 to 2026-12-28, before #9595 was opened. verl's contribution policy asks for the same check, and its result today
+is that this branch duplicates an open PR.
 
-- Text: no issue or PR in verl-project/verl contains the error text ("already managed by another FSDP group", "lm_head.weight is
+- Text (2026-12-26 to 2026-12-28): no issue or PR in verl-project/verl contains the error text ("already managed by another FSDP group", "lm_head.weight is
   shared"), and no open PR mentions `FSDP_APPLY_MODULES`.
 - File lists: the 32 open PRs that match `fsdp turbo`, `FSDPTurbo`, `fsdp_turbo` or `turbo_config` (30 read on 2026-12-28, #9459 and
   #9406 on 2026-12-27) and the ten open PRs that mention `tie_word_embeddings` (#9459, #9406, #9329, #7835, #4551, #4174, #7503,
@@ -79,7 +88,9 @@ Query links are in the checklist below.
   [is:issue is:open "already managed by another FSDP group"](https://github.com/verl-project/verl/issues?q=is%3Aissue+is%3Aopen+%22already+managed+by+another+FSDP+group%22),
   [is:pr is:open run_grpo_qwen3_5_2b_fsdp_turbo](https://github.com/verl-project/verl/pulls?q=is%3Apr+is%3Aopen+run_grpo_qwen3_5_2b_fsdp_turbo),
   [is:pr is:open tie_word_embeddings](https://github.com/verl-project/verl/pulls?q=is%3Apr+is%3Aopen+tie_word_embeddings).
-  None makes this change.
+  As of 2026-12-28, none makes this change. On 2026-12-29 the search that finds it is by another job's terms:
+  [is:pr is:open IterationDetails](https://github.com/verl-project/verl/pulls?q=is%3Apr+is%3Aopen+IterationDetails), which returns
+  only #9595.
 - [x] Format the PR title as `[{modules}] {type}: {description}` (This will be checked by the CI)
   - `[ci, fsdp] fix: keep tied embed_tokens and lm_head in one FSDP unit in the Qwen3.5-2B FSDP-Turbo nightly`
   - No API change, so no `[BREAKING]`.
@@ -132,6 +143,24 @@ title and this body.
 the branch was not rebased or pushed; it is still commit `a1744596`. Repeated on it: `bash -n` clean, and the two PR gates accept
 this title and this body. Items 2 and 3 were not repeated.
 
+**Re-checked on 2026-12-29. The job failed a fifth time with the same error**, on `main` `5b337616`
+(job [161966669864](https://github.com/verl-project/verl/actions/runs/52365110815/job/161966669864)). `main` moved 5 commits since the
+branch's parent and neither FSDP-Turbo script changed, so the branch was not rebased or pushed; it is still commit `a1744596`.
+Nothing was re-run on the branch tonight, and items 2 and 3 were not repeated. Repeated tonight: `bash -n` on the script at
+`a1744596` is clean, and verl's `check_pr_title.py` and `check_pr_description.py` accept this title and this body as amended.
+
+**What an NPU has now shown, in #9595's CI and not from this branch.** Run [52260451486](https://github.com/verl-project/verl/actions/runs/52260451486),
+job [161734808310](https://github.com/verl-project/verl/actions/runs/52260451486/job/161734808310), on #9595's head merged into `main`
+`414dbe46`, on the same stack as the nightly (CANN 9.3.0.P036, `torch 2.13.0+cpu`, `vllm 0.34.0+empty`, `vllm-ascend
+0.34.0rc2.dev315+g3a0a53115`). The E2E script exported the four-pattern plan and reached `Training Progress: 100%|██████████| 1/1`, with
+no duplicate-parameter error. Two things to know about that run:
+
+- It is the E2E script, not the nightly one, with one step. The nightly job has still not completed a training step on this image.
+- The step had no training signal: every reward was 0 (`critic/score/mean 0.0`) because every response was cut at the script's
+  default `MAX_RESPONSE_LENGTH=128` (`response_length/mean 128.0`, `clip_ratio 1.0`). So `actor/pg_loss` and `actor/grad_norm` are
+  exactly `0.0`. The run shows the layout builds and runs through the weight sync. It does not show a non-zero gradient reaching the
+  tied weight; item 3 is still the only check of that.
+
 **The NPU check is the nightly job itself:** `nightlyCI_grpo_qwen3_5_2b_fsdp_turbo_vllm_ascend` (19:00 UTC wave of
 `.github/workflows/nightly_ascend.yml`, image `verl:latest-vllm-a3-ubuntu`). The job has no checking-script step, and the script uses
 `set -xeuo pipefail`, so its exit code is meaningful. After this change expect no `ValueError: Parameter 'lm_head.weight' is shared`,
@@ -139,7 +168,8 @@ and `Training Progress: 100%|██████████| 5/5`.
 
 **Not established.**
 
-- Nothing has changed since 2026-12-26: the job has not completed a training step on the torch 2.13 image, on four nights. Everything after the first
+- Nothing has changed since 2026-12-26 for the nightly job: it has not completed a training step on the torch 2.13 image, on five
+  nights. Everything after the first
   forward is unverified there: the
   training steps, the weight sync through FSDPTurbo's `export_hf_weights`, and memory. The tied weight is 248,320 x 2,048, about
   1.0 GB in bf16. It is now held unsharded by the root unit for the root's forward, instead of by two units one after the other.
@@ -161,7 +191,11 @@ No API or config change. The job's FSDP units change: `lm_head` and `embed_token
 
 Seen while tracing this, not changed:
 
-- `tests/special_npu/run_qwen3_5_2b_fsdp_turbo.sh` has the same plan for the same model. No workflow runs it.
+- `tests/special_npu/run_qwen3_5_2b_fsdp_turbo.sh` has the same plan for the same model. **Correction of 2026-12-29:** an earlier
+  version of this text said no workflow runs it. It is step-02 of the VLM job of `e2e_ascend.yml`, which PR CI calls through
+  `precision-test-npu.yml`, and it fails the same way on `main`: job
+  [160407714227](https://github.com/verl-project/verl/actions/runs/51877625469/job/160407714227) in run
+  [51877625469](https://github.com/verl-project/verl/actions/runs/51877625469). #9595 fixes it as well; this branch does not.
 - `examples/grpo_trainer/run_qwen3_5_27b_fsdp_turbo.sh` and `examples/ascend_extras/grpo_trainer/run_deepseek_v4_flash_fsdp_turbo.sh`
   list `embed_tokens` and `lm_head` too. They are exposed only if their model ties its embeddings, which was not checked.
 - `FSDPTurboEngineWithLMHead` could drop the two patterns for any tied model, which would cover every script. That is engine code the
