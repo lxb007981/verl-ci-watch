@@ -2,10 +2,13 @@
 > no NPU validation). PR to be opened by a human after review.
 
 > [!IMPORTANT]
-> **On hold since 2026-12-29. Do not open a PR from this branch while
-> [verl-project/verl#9595](https://github.com/verl-project/verl/pull/9595) is open.** That PR, opened 2026-12-28, deletes the same
-> line from this script, and its result is the same file. A PR from this branch would duplicate it. The text below is kept as the
-> analysis behind the change. See "Re-checked on 2026-12-29" under Test.
+> **SUPERSEDED on 2026-12-30. Do not open a PR from this branch.**
+> [verl-project/verl#9595](https://github.com/verl-project/verl/pull/9595) merged on 2026-12-29 (commit `24878524`). It deletes the
+> same line from this script, and its result is the same file. On `main` the same night the job completed 15/15 steps: job
+> [162738781731](https://github.com/verl-project/verl/actions/runs/52592922512/job/162738781731) in run
+> [52592922512](https://github.com/verl-project/verl/actions/runs/52592922512). A PR from this branch would re-apply a change that
+> `main` already has. The text below is kept as the analysis behind the change. It was last amended on 2026-12-29 and still
+> describes #9595 as open and the job as not having trained on this image.
 
 ### What does this PR do?
 

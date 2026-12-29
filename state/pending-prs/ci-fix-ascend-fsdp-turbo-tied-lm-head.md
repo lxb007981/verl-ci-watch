@@ -9,9 +9,11 @@
 - **PR body to reuse:** `state/pending-prs/ci-fix-ascend-fsdp-turbo-tied-lm-head.body.md` (no PR opened)
 - **Prepared and pushed:** 2026-12-26. One file, 5 insertions, 3 deletions.
 - **Signature:** `nightlyCI_grpo_qwen3_5_2b_fsdp_turbo_vllm_ascend::valueerror-parameter-lm-head-weight-shared-with-a-parameter-already-managed-by-another-fsdp-group`
-- **Verdict:** `KNOWN` since 2026-12-29 (was `VERL_BUG` until 2026-12-27). Upstream PR
-  [verl-project/verl#9595](https://github.com/verl-project/verl/pull/9595) makes the same change; see the last section.
-- **Status: ON HOLD.** Do not open a PR from this branch while #9595 is open. Not rebased and not pushed on 2026-12-29.
+- **Verdict:** `KNOWN` since 2026-12-29 (was `VERL_BUG` until 2026-12-27): fixed on `main` by
+  [verl-project/verl#9595](https://github.com/verl-project/verl/pull/9595), merged 2026-12-29; see the last two sections.
+- **Status: SUPERSEDED, do not open a PR from this branch.** #9595 merged on 2026-12-29 03:12 UTC (merge commit `24878524`), and the
+  fix is observed on `main` the same night: 5/5 steps. See "Update 2026-12-30" at the end. Not rebased and not pushed on 2026-12-29
+  or 2026-12-30.
 
 ## Target jobs / runs
 
@@ -165,6 +167,48 @@ job [160735955400](https://github.com/verl-project/verl/actions/runs/51986905954
 - **Sibling still green.** `nightlyCI_grpo_qwen3_5_2b_fsdp2_vllm_ascend` passed tonight on the same commit: job
   [161928555507](https://github.com/verl-project/verl/actions/runs/52353976951/job/161928555507) in run
   [52353976951](https://github.com/verl-project/verl/actions/runs/52353976951).
+
+## Update 2026-12-30: #9595 merged, branch SUPERSEDED, fix observed on `main`
+
+- **#9595 merged** on 2026-12-29 03:12:55 UTC as `24878524337fba57a33dbe4cbc7716a89b9b117d` (six files, +7/−12). On `main`
+  `21dd82ab` the nightly script's `FSDP_APPLY_MODULES` no longer lists `embed_tokens` or `lm_head`; both scripts carry the comment
+  "Qwen3.5-2B ties embed_tokens and lm_head. Let the root FSDP group own their shared weight." (`git grep` tonight).
+- **Last failure, on the last tree without the fix; 6th recorded failure.** PR [#9611](https://github.com/verl-project/verl/pull/9611)
+  (a draft that adds a `pull_request` trigger to `nightly_ascend.yml` and switches its runner labels; workflow file only), run
+  [52434346956](https://github.com/verl-project/verl/actions/runs/52434346956), job
+  [162320254459](https://github.com/verl-project/verl/actions/runs/52434346956/job/162320254459), 2026-12-29 07:43 UTC. Its merge ref
+  `82c9332d` is the PR head `826a9095` on `main` `5b337616`, the commit of the 2026-12-28 waves, so it predates #9595. Runner label
+  `linux-aarch64-a3-800i-verl-karc-feds-16`, karmada cluster `karc`, job node `ascend910c-03`. The six-pattern plan is at log line
+  2009 of `r52434346956_162320254459_nightlyCI_grpo_qwen3_5_2b_fsdp_turbo_vllm_ascend.log`, `Training Progress: 0%| 0/5` at line
+  3839, 17 lines carry the `ValueError` (first at line 4141, frames `_fsdp_state.py:311` -> `:140` -> `:210` -> `:223`), exit 1 after
+  10 min 26 s. Stack: `torch 2.13.0+cpu`, `torch_npu 2.13.0.post1`, `vllm 0.34.0+empty`, `vllm-ascend 0.34.0rc2.dev322+gfea89cea0`.
+- **Fix observed on `main`.** The 2026-12-29 19:07 UTC wave: run [52592922512](https://github.com/verl-project/verl/actions/runs/52592922512),
+  job [162738781279](https://github.com/verl-project/verl/actions/runs/52592922512/job/162738781279), `main` `21dd82ab`, job node
+  `xxx.xxx.xxx.203`, cluster `mind-third-ci`, CANN 9.3.0.P036, `torch 2.13.0+cpu`, `torch_npu 2.13.0.post1`, `vllm 0.34.0+empty`,
+  `vllm-ascend 0.34.0rc2.dev327+g5fb14b7c4`. Log `ref-r52592922512_162738781279_..._fsdp_turbo_vllm_ascend.log` (fetched by hand):
+  the four-pattern plan at line 1996, no line with "is shared with a parameter already managed", no `##[error]` line, and
+  `Training Progress: 100%|██████████| 5/5 [04:24<00:00, 48.00s/it]` at lines 4800–4801.
+- **The open item is closed: the job now trains on the torch 2.13 image through FSDPTurbo.** This is the check the 2026-12-29
+  record asked for. From the two `step:` lines of that log (4184 and 4839):
+
+  | metric | step 1 | step 5 |
+  |---|---|---|
+  | `critic/score/mean` | 0.28125 | 0.42750 |
+  | `response_length/mean` | 1431.4 | 1340.4 |
+  | `actor/pg_loss` | 0.0802 | 0.1097 |
+  | `actor/grad_norm` | 1.4833 | 0.7906 |
+  | `actor/kl_loss` | 0.0 | 0.000666 |
+  | `timing_s/update_weights` | 5.55 s | 5.44 s |
+  | `training/rollout_probs_diff_valid` | 1.0 | 1.0 |
+
+  The scores are non-zero and the gradient norm is non-zero, so unlike #9595's one-step E2E run, a training signal reached the
+  actor. Both steps log a weight sync. I read steps 1 and 5 only. What the log does not show: the gradient on the tied weight
+  itself. That is still covered only by the CPU reproduction of 2026-12-26.
+- **Also green on the new karc label.** The same job passed in PR #9611's second run, whose merge ref `bc0979d2` is on a `main` that
+  contains #9595: job [162495776462](https://github.com/verl-project/verl/actions/runs/52522494478/job/162495776462) in run
+  [52522494478](https://github.com/verl-project/verl/actions/runs/52522494478) (GitHub conclusion; log not read).
+- **Branch superseded: do not open a PR from it.** It stays at `a1744596` on `8cbf2fe2`, not rebased and not pushed. A PR from it
+  would re-apply a change that `main` already has. Delete the branch and this record when convenient.
 
 ## Provenance note
 

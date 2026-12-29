@@ -9,9 +9,11 @@
 - **Prepared and pushed:** 2026-12-24. At that time the fork head was `3189d21e` (`ls-remote`) and the compare API reported 1 commit
   ahead, 0 behind, one file with 1 deletion. No PR existed from the branch (`gh pr list --head`, all states).
 - **Signature:** `nightlyCI_grpo-qwen3-30b-veomni-fsdp_ascend::importerror-cannot-import-name-iterationdetails-from-vllm-v1-core-sched-output`
-- **Verdict:** `KNOWN` since 2026-12-29 (was `VERL_BUG` until 2026-12-27). Upstream PR
-  [verl-project/verl#9595](https://github.com/verl-project/verl/pull/9595) makes the same change; see the last dated section.
-- **Status: ON HOLD.** Do not open a PR from this branch while #9595 is open. Not rebased and not pushed on 2026-12-29.
+- **Verdict:** `KNOWN` since 2026-12-29 (was `VERL_BUG` until 2026-12-27): fixed on `main` by
+  [verl-project/verl#9595](https://github.com/verl-project/verl/pull/9595), merged 2026-12-29; see the last two dated sections.
+- **Status: SUPERSEDED, do not open a PR from this branch.** #9595 merged on 2026-12-29 03:12 UTC (merge commit `24878524`), and the
+  fix is observed on `main` the same night: 15/15 steps. See "Update 2026-12-30" below. Not rebased and not pushed on 2026-12-29
+  or 2026-12-30.
 
 ## Target job / run
 
@@ -177,6 +179,54 @@ Megatron+vLLM job is 5-7% lower at equal response length (details in `reports/20
   The last recorded check, on 2026-12-27, found nothing because #9595 did not exist yet: it was opened on 2026-12-28 08:52 UTC.
 - **Not covered by #9595 or by this branch:** `examples/grpo_trainer/run_qwen3_30b_veomni.sh:26` still exports `VLLM_VERSION=0.23.0`
   on `main` `5b337616`. #9595's six files do not include it.
+
+## Update 2026-12-30: #9595 merged, branch SUPERSEDED, fix observed on `main`
+
+- **#9595 merged** on 2026-12-29 03:12:55 UTC as `24878524337fba57a33dbe4cbc7716a89b9b117d` (six files, +7/−12). On `main`
+  `21dd82ab` the nightly script no longer sets `VLLM_VERSION` (`git grep` tonight).
+- **Last failure, on the last tree without the fix; 6th recorded failure.** PR [#9611](https://github.com/verl-project/verl/pull/9611)
+  (a draft that adds a `pull_request` trigger to `nightly_ascend.yml` and switches its runner labels; workflow file only), run
+  [52434346956](https://github.com/verl-project/verl/actions/runs/52434346956), job
+  [162320254448](https://github.com/verl-project/verl/actions/runs/52434346956/job/162320254448), 2026-12-29 07:26 UTC. Its merge ref
+  `82c9332d` is the PR head `826a9095` on `main` `5b337616`, the commit of the 2026-12-28 waves, so it predates #9595. Runner label
+  `linux-aarch64-a3-800i-verl-karc-feds-16`, karmada cluster `karc`, job node `ascend910c-01`. The export is at log line 5463 and
+  the import error at line 11482 (frames 11462–11482: `register_connector` -> `_ensure_global_patch` -> `adapt_patch` ->
+  `patch_balance_schedule.py:83` -> `scheduler_output.py:19`) of
+  `r52434346956_162320254448_nightlyCI_grpo-qwen3-30b-veomni-fsdp_ascend.log`. No `Training Progress` line; exit 1 after 12 min 32 s.
+  Stack: `torch 2.13.0+cpu`, `torch-npu 2.13.0.post1`, `transformers 5.16.1`, `veomni 0.1.12`, `vllm 0.34.0+empty`,
+  `vllm-ascend 0.34.0rc2.dev322+gfea89cea0`.
+- **Fix observed on `main`.** The 2026-12-29 19:07 UTC wave: run [52592922512](https://github.com/verl-project/verl/actions/runs/52592922512),
+  job [162738781731](https://github.com/verl-project/verl/actions/runs/52592922512/job/162738781731), `main` `21dd82ab`, job node
+  `xxx.xxx.xxx.151`, cluster `cn12-001`, CANN 9.3.0.P036, `torch 2.13.0+cpu`, `torch-npu 2.13.0.post1`, `veomni 0.1.12`,
+  `vllm 0.34.0+empty`, `vllm-ascend 0.34.0rc2.dev327+g5fb14b7c4`. Log `ref-r52592922512_162738781731_..._veomni-fsdp_ascend.log`
+  (fetched by hand, 13,835 lines): no `export VLLM_VERSION` line, no `IterationDetails` line, no `##[error]` line, and
+  `Training Progress: 100%|██████████| 15/15 [17:43<00:00, 67.34s/it]` at lines 13775–13776. This is the check the 2026-12-29
+  record asked for.
+- **The job now trains on this image.** From the two `step:` lines of that log (12302 and 13800):
+
+  | metric | step 1 | step 15 |
+  |---|---|---|
+  | `critic/score/mean` | 0.8828 | 0.90625 |
+  | `response_length/mean` | 262.4 | 240.6 |
+  | `actor/pg_loss` | 0.00468 | 0.0 |
+  | `actor/grad_norm` | 0.2900 | 0.00148 |
+  | `actor/kl_loss` | 0.00147 | 0.00337 |
+  | `timing_s/update_weights` | 16.1 s | 15.8 s |
+  | `training/rollout_probs_diff_valid` | 1.0 | 1.0 |
+
+  The job has no checking-script step, so these numbers carry no baseline. **Checked, not a concern for this fix:** `actor/pg_loss`
+  is exactly `0.0` at steps 14 and 15 (log lines 13677 and 13800) because every advantage in those two batches is `0.0`
+  (`critic/advantages/max` and `min` are both `0.0`), i.e. each group scored the same on all its samples; the batch score is
+  0.90625 in both. `actor/grad_norm` is then the KL term alone (`kl_loss` 0.0027 and 0.0034). The other 13 steps have non-zero
+  advantages and a non-zero `pg_loss` (0.00036 to 0.086). That is a property of the recipe on a near-saturated reward, not of
+  the change.
+- **Also green on the new karc label.** The same job passed in PR #9611's second run, whose merge ref `bc0979d2` is on a `main` that
+  contains #9595: job [162495776339](https://github.com/verl-project/verl/actions/runs/52522494478/job/162495776339) in run
+  [52522494478](https://github.com/verl-project/verl/actions/runs/52522494478) (GitHub conclusion; log not read).
+- **Branch superseded: do not open a PR from it.** It stays at `a4411cb8` on `8cbf2fe2`, not rebased and not pushed. A PR from it
+  would re-apply a change that `main` already has. Delete the branch and this record when convenient.
+- **Still not covered:** `examples/grpo_trainer/run_qwen3_30b_veomni.sh:26` still exports `VLLM_VERSION=0.23.0` on `main` `21dd82ab`
+  (`git grep` tonight). No workflow runs it.
 
 ## Follow-ups for the human (not addressed)
 
